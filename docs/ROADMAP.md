@@ -19,7 +19,7 @@
 
 ## Етап 4. Біржовий рушій та алгоритми критичних вузлів
 
-### [ ] M4.1. Каркас репозиторію і CI збірки
+### [x] M4.1. Каркас репозиторію і CI збірки
 
 - Multi-module Gradle (Groovy DSL) за структурою з `CLAUDE.md` §4; `gradle/libs.versions.toml`; toolchain Java 21; `junit-bom`.
 - Модуль `common`: `Money` (record з `long amountMinor`, операції через `*Exact`), генератор UUIDv7, базові типи подій (`eventId`, `occurredAt`, `schemaVersion`), хелпер Problem Details.
