@@ -1,0 +1,17 @@
+plugins {
+    alias(libs.plugins.spring.boot)
+}
+
+dependencies {
+    implementation platform(libs.spring.boot.dependencies)
+    implementation project(':matching-core')
+    implementation libs.spring.boot.starter.web
+    implementation libs.spring.boot.starter.actuator
+
+    testImplementation platform(libs.spring.boot.dependencies)
+    testImplementation libs.spring.boot.starter.test
+}
+
+tasks.named('jar') {
+    enabled = false
+}
