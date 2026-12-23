@@ -1,1 +1,14 @@
+plugins {
+    id 'org.gradle.toolchains.foojay-resolver-convention' version '1.0.0'
+}
+
 rootProject.name = 'F2-diploma-project'
+
+include ':common'
+project(':common').projectDir = file('src/common')
+
+include ':matching-core'
+project(':matching-core').projectDir = file('src/matching-core')
+
+include ':matching-engine'
+project(':matching-engine').projectDir = file('src/matching-engine')
