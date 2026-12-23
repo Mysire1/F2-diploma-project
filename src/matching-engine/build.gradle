@@ -1,0 +1,51 @@
+plugins {
+    alias(libs.plugins.spring.boot)
+}
+
+dependencies {
+    implementation platform(libs.spring.boot.dependencies)
+    implementation project(':matching-core')
+    implementation libs.spring.boot.starter.web
+    implementation libs.spring.boot.starter.actuator
+    implementation libs.spring.boot.starter.validation
+    implementation libs.spring.boot.starter.jdbc
+    implementation libs.spring.kafka
+    implementation libs.flyway.core
+    implementation libs.flyway.database.postgresql
+    runtimeOnly libs.postgresql
+
+    testImplementation platform(libs.spring.boot.dependencies)
+    testImplementation libs.spring.boot.starter.test
+    testImplementation libs.spring.boot.testcontainers
+    testImplementation libs.spring.kafka.test
+    testImplementation libs.testcontainers.junit.jupiter
+    testImplementation libs.testcontainers.kafka
+    testImplementation libs.testcontainers.postgresql
+    testImplementation libs.archunit.junit5
+}
+
+tasks.named('jar') {
+    enabled = false
+}
+
+tasks.named('test') {
+    useJUnitPlatform {
+        excludeTags 'experiment'
+    }
+}
+
+tasks.register('recoveryExperiment', Test) {
+    description = 'Measures order book recovery time (SRS-NFR-REL-04); writes raw results to experiments/.'
+    group = 'verification'
+    testClassesDirs = sourceSets.test.output.classesDirs
+    classpath = sourceSets.test.runtimeClasspath
+    useJUnitPlatform {
+        includeTags 'experiment'
+    }
+    systemProperty 'experiments.dir', rootProject.file('experiments').absolutePath
+    outputs.upToDateWhen { false }
+    testLogging {
+        events 'passed', 'failed'
+        showStandardStreams = true
+    }
+}

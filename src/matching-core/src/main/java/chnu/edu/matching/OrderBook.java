@@ -1,0 +1,236 @@
+package chnu.edu.matching;
+
+import chnu.edu.common.id.UuidV5;
+import chnu.edu.matching.command.CancelOrder;
+import chnu.edu.matching.command.PlaceOrder;
+import chnu.edu.matching.event.EngineEvent;
+import chnu.edu.matching.event.OrderAccepted;
+import chnu.edu.matching.event.OrderCancelled;
+import chnu.edu.matching.event.OrderRejected;
+import chnu.edu.matching.event.TradeExecuted;
+import java.time.Instant;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.NavigableMap;
+import java.util.OptionalLong;
+import java.util.TreeMap;
+import java.util.UUID;
+
+public final class OrderBook {
+
+    private enum Stop { FILLED, NO_CROSS, BOOK_EXHAUSTED, SELF_TRADE }
+
+    private final UUID instrumentId;
+    private final NavigableMap<Long, ArrayDeque<Order>> bids = new TreeMap<>(Comparator.reverseOrder());
+    private final NavigableMap<Long, ArrayDeque<Order>> asks = new TreeMap<>();
+    private final Map<UUID, Order> active = new HashMap<>();
+    private final Map<UUID, KnownOrder> knownOrders = new LinkedHashMap<>();
+    private long lastSequence;
+
+    OrderBook(UUID instrumentId) {
+        this.instrumentId = instrumentId;
+    }
+
+    public UUID instrumentId() {
+        return instrumentId;
+    }
+
+    public long lastSequence() {
+        return lastSequence;
+    }
+
+    public OptionalLong bestBid() {
+        return bids.isEmpty() ? OptionalLong.empty() : OptionalLong.of(bids.firstKey());
+    }
+
+    public OptionalLong bestAsk() {
+        return asks.isEmpty() ? OptionalLong.empty() : OptionalLong.of(asks.firstKey());
+    }
+
+    public boolean contains(UUID orderId) {
+        return active.containsKey(orderId);
+    }
+
+    public long volumeAt(Side side, long priceMinor) {
+        ArrayDeque<Order> level = levels(side).get(priceMinor);
+        long volume = 0;
+        if (level != null) {
+            for (Order order : level) {
+                volume = Math.addExact(volume, order.remaining());
+            }
+        }
+        return volume;
+    }
+
+    public List<RestingOrder> ordersAt(Side side, long priceMinor) {
+        ArrayDeque<Order> level = levels(side).get(priceMinor);
+        return level == null ? List.of() : level.stream().map(Order::view).toList();
+    }
+
+    public List<RestingOrder> restingOrders() {
+        List<RestingOrder> orders = new ArrayList<>(active.size());
+        for (NavigableMap<Long, ArrayDeque<Order>> side : List.of(bids, asks)) {
+            side.values().forEach(level -> level.forEach(order -> orders.add(order.view())));
+        }
+        return orders;
+    }
+
+    public BookSnapshot snapshot() {
+        return new BookSnapshot(instrumentId, lastSequence, restingOrders(), List.copyOf(knownOrders.values()));
+    }
+
+    static OrderBook restore(BookSnapshot snapshot) {
+        OrderBook book = new OrderBook(snapshot.instrumentId());
+        book.lastSequence = snapshot.lastSequence();
+        snapshot.knownOrders().forEach(known -> book.knownOrders.put(known.orderId(), known));
+        snapshot.orders().stream()
+                .sorted(Comparator.comparingLong(RestingOrder::sequence))
+                .forEach(resting -> {
+                    KnownOrder known = book.knownOrders.get(resting.orderId());
+                    if (known == null || !known.ownerId().equals(resting.ownerId())
+                            || resting.sequence() > snapshot.lastSequence() || resting.remainingQuantity() <= 0
+                            || resting.remainingQuantity() > resting.quantity()) {
+                        throw new IllegalArgumentException("Inconsistent snapshot order " + resting.orderId());
+                    }
+                    book.rest(new Order(resting));
+                });
+        return book;
+    }
+
+    int forgetInactiveOrdersSubmittedBefore(Instant cutoff) {
+        int before = knownOrders.size();
+        knownOrders.values().removeIf(known -> known.submittedAt().isBefore(cutoff) && !active.containsKey(known.orderId()));
+        return before - knownOrders.size();
+    }
+
+    MatchResult place(PlaceOrder command) {
+        OrderRejected.Reason invalid = validate(command);
+        if (invalid != null) {
+            return rejected(command.orderId(), command.ownerId(), invalid);
+        }
+        knownOrders.put(command.orderId(), new KnownOrder(command.orderId(), command.ownerId(), command.submittedAt()));
+        Order order = new Order(command, ++lastSequence);
+        List<EngineEvent> events = new ArrayList<>();
+        events.add(new OrderAccepted(instrumentId, order.orderId(), order.ownerId(), order.side(),
+                order.type(), order.priceMinor(), command.quantity(), lastSequence));
+
+        Stop stop = match(order, events);
+        OrderStatus status;
+        if (stop == Stop.FILLED) {
+            status = OrderStatus.FILLED;
+        } else if (stop == Stop.SELF_TRADE || order.type() == OrderType.MARKET) {
+            OrderCancelled.Reason reason = stop == Stop.SELF_TRADE
+                    ? OrderCancelled.Reason.SELF_TRADE_PREVENTION
+                    : OrderCancelled.Reason.NO_LIQUIDITY;
+            events.add(new OrderCancelled(instrumentId, order.orderId(), order.ownerId(), order.remaining(), reason));
+            return new MatchResult(order.orderId(), OrderStatus.CANCELLED, order.filled(), 0, events);
+        } else {
+            rest(order);
+            status = order.filled() > 0 ? OrderStatus.PARTIALLY_FILLED : OrderStatus.NEW;
+        }
+        return new MatchResult(order.orderId(), status, order.filled(), order.remaining(), events);
+    }
+
+    MatchResult cancel(CancelOrder command) {
+        if (command.orderId() == null || command.ownerId() == null) {
+            return rejected(command.orderId(), command.ownerId(), OrderRejected.Reason.INVALID_ORDER);
+        }
+        KnownOrder known = knownOrders.get(command.orderId());
+        if (known == null || !command.ownerId().equals(known.ownerId())) {
+            return rejected(command.orderId(), command.ownerId(), OrderRejected.Reason.ORDER_NOT_FOUND);
+        }
+        Order order = active.remove(command.orderId());
+        if (order == null) {
+            return rejected(command.orderId(), command.ownerId(), OrderRejected.Reason.ORDER_NOT_ACTIVE);
+        }
+        NavigableMap<Long, ArrayDeque<Order>> side = levels(order.side());
+        ArrayDeque<Order> level = side.get(order.priceMinor());
+        level.remove(order);
+        if (level.isEmpty()) {
+            side.remove(order.priceMinor());
+        }
+        OrderCancelled event = new OrderCancelled(instrumentId, order.orderId(), order.ownerId(),
+                order.remaining(), OrderCancelled.Reason.OWNER_REQUEST);
+        return new MatchResult(order.orderId(), OrderStatus.CANCELLED, order.filled(), 0, List.of(event));
+    }
+
+    private Stop match(Order incoming, List<EngineEvent> events) {
+        NavigableMap<Long, ArrayDeque<Order>> opposite = levels(incoming.side().opposite());
+        while (incoming.remaining() > 0 && !opposite.isEmpty()) {
+            Map.Entry<Long, ArrayDeque<Order>> best = opposite.firstEntry();
+            long levelPrice = best.getKey();
+            if (incoming.type() == OrderType.LIMIT && !crosses(incoming, levelPrice)) {
+                return Stop.NO_CROSS;
+            }
+            ArrayDeque<Order> level = best.getValue();
+            while (incoming.remaining() > 0 && !level.isEmpty()) {
+                Order resting = level.peekFirst();
+                if (resting.ownerId().equals(incoming.ownerId())) {
+                    return Stop.SELF_TRADE;
+                }
+                long qty = Math.min(incoming.remaining(), resting.remaining());
+                incoming.fill(qty);
+                resting.fill(qty);
+                events.add(trade(incoming, resting, levelPrice, qty));
+                if (resting.isFilled()) {
+                    level.pollFirst();
+                    active.remove(resting.orderId());
+                }
+            }
+            if (level.isEmpty()) {
+                opposite.remove(levelPrice);
+            }
+        }
+        return incoming.remaining() == 0 ? Stop.FILLED : Stop.BOOK_EXHAUSTED;
+    }
+
+    private OrderRejected.Reason validate(PlaceOrder command) {
+        if (command.orderId() == null || command.ownerId() == null
+                || command.side() == null || command.type() == null || command.submittedAt() == null) {
+            return OrderRejected.Reason.INVALID_ORDER;
+        }
+        if (command.quantity() <= 0) {
+            return OrderRejected.Reason.INVALID_QUANTITY;
+        }
+        if (command.type() == OrderType.LIMIT && command.priceMinor() <= 0) {
+            return OrderRejected.Reason.INVALID_PRICE;
+        }
+        if (knownOrders.containsKey(command.orderId())) {
+            return OrderRejected.Reason.DUPLICATE_ORDER_ID;
+        }
+        return null;
+    }
+
+    private void rest(Order order) {
+        levels(order.side()).computeIfAbsent(order.priceMinor(), price -> new ArrayDeque<>()).addLast(order);
+        active.put(order.orderId(), order);
+    }
+
+    private TradeExecuted trade(Order incoming, Order resting, long priceMinor, long qty) {
+        Order buy = incoming.side() == Side.BUY ? incoming : resting;
+        Order sell = incoming.side() == Side.BUY ? resting : incoming;
+        long sequence = ++lastSequence;
+        return new TradeExecuted(instrumentId, UuidV5.from(instrumentId, "trade:" + sequence),
+                buy.orderId(), sell.orderId(), buy.ownerId(), sell.ownerId(), priceMinor, qty, sequence);
+    }
+
+    private MatchResult rejected(UUID orderId, UUID ownerId, OrderRejected.Reason reason) {
+        return new MatchResult(orderId, OrderStatus.REJECTED, 0, 0,
+                List.of(new OrderRejected(instrumentId, orderId, ownerId, reason)));
+    }
+
+    private static boolean crosses(Order incoming, long levelPrice) {
+        return incoming.side() == Side.BUY
+                ? incoming.priceMinor() >= levelPrice
+                : incoming.priceMinor() <= levelPrice;
+    }
+
+    private NavigableMap<Long, ArrayDeque<Order>> levels(Side side) {
+        return side == Side.BUY ? bids : asks;
+    }
+}
