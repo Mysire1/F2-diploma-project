@@ -31,11 +31,6 @@ import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.handler.ConcurrentWebSocketSessionDecorator;
 import org.springframework.web.socket.handler.TextWebSocketHandler;
 
-/**
- * Канал API-WS-01 {@code /ws/v1/instruments/{instrumentId}/executions}: під час підключення надсилає стан
- * активних заявок власника і агрегований стакан на 10 рівнів, далі — виконання лише власникам заявок і
- * оновлення стакану. Після спливу строку дії токена з'єднання закривається з кодом 4401.
- */
 public class ExecutionsWebSocketHandler extends TextWebSocketHandler implements ProcessedCommandListener {
 
     static final CloseStatus TOKEN_EXPIRED = new CloseStatus(4401, "Token expired");
