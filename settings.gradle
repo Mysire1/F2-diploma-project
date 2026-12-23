@@ -21,3 +21,6 @@ project(':ledger-service').projectDir = file('src/ledger-service')
 
 include ':scoring-service'
 project(':scoring-service').projectDir = file('src/scoring-service')
+
+include ':campaign-service'
+project(':campaign-service').projectDir = file('src/campaign-service')
