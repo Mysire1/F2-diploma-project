@@ -31,7 +31,10 @@ class MatchingEngineApplicationTest {
     }
 
     @Test
+    @DisplayName("Overall health includes engine readiness and becomes UP after the journal is replayed")
     void healthEndpointReportsUp() {
+        JournalHarness.await(Duration.ofSeconds(60), () ->
+                rest.getForEntity("/actuator/health", String.class).getStatusCode() == HttpStatus.OK);
         ResponseEntity<String> response = rest.getForEntity("/actuator/health", String.class);
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
