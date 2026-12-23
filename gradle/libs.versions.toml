@@ -8,6 +8,8 @@ archunit = "1.5.1"
 resilience4j = "2.4.0"
 wiremock = "3.13.3"
 swagger-request-validator = "2.46.1"
+jmh-core = "1.37"
+jmh-plugin = "0.7.4"
 
 [libraries]
 spring-boot-dependencies = { module = "org.springframework.boot:spring-boot-dependencies", version.ref = "spring-boot" }
@@ -43,3 +45,4 @@ archunit-junit5 = { module = "com.tngtech.archunit:archunit-junit5", version.ref
 
 [plugins]
 spring-boot = { id = "org.springframework.boot", version.ref = "spring-boot" }
+jmh = { id = "me.champeau.jmh", version.ref = "jmh-plugin" }

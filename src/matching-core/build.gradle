@@ -1,5 +1,6 @@
 plugins {
     id 'java-library'
+    alias(libs.plugins.jmh)
 }
 
 dependencies {
@@ -22,4 +23,17 @@ tasks.named('jacocoTestCoverageVerification') {
 
 tasks.named('check') {
     dependsOn 'jacocoTestCoverageVerification'
+}
+
+jmh {
+    jmhVersion = libs.versions.jmh.core.get()
+    fork = 2
+    warmupIterations = 3
+    warmup = '2s'
+    iterations = 5
+    timeOnIteration = '2s'
+    jvmArgs = ['-Xms2g', '-Xmx2g']
+    resultFormat = 'JSON'
+    resultsFile = project.layout.buildDirectory.file('results/jmh/results.json')
+    includes = [(project.findProperty('jmhInclude') ?: '.*')]
 }
