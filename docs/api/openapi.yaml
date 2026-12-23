@@ -1,0 +1,805 @@
+openapi: 3.0.3
+info:
+  title: Crowdinvesting Platform API
+  version: 1.0.0
+  description: |
+    Міжсервісні контракти платформи краудінвестингу.
+
+    - Зовнішній контур: Web UI → API Gateway → Campaign Service, Matching Engine Service.
+    - Внутрішній контур: Matching Engine Service → Ledger & Escrow Service.
+    - Вебхуки: Платіжний провайдер → API Gateway → Ledger & Escrow Service.
+
+    Максимальний розмір тіла запиту — 16 КіБ (фільтр RequestSize в API Gateway); більший запит
+    відхиляється з кодом 413 до передачі в сервіс.
+
+    Грошові суми передаються як цілі числа в мінімальних одиницях валюти (копійках), тип int64
+    (SRS-NFR-DATA-01). Ідентифікатори мають формат UUID. Час передається у форматі RFC 3339 (UTC).
+    Помилки повертаються у форматі Problem Details (RFC 9457), media type application/problem+json
+    (SRS-NFR-SEC-05).
+  contact:
+    name: Сможевських К. С.
+servers:
+  - url: https://api.crowdinvest.local
+    description: Зовнішній контур через API Gateway (TLS 1.2+)
+  - url: http://ledger-escrow-service:8080
+    description: Внутрішній контур Kubernetes-кластера
+tags:
+  - name: Investments
+    description: Інвестування в кампанії (Campaign Service, SRS-FUN-04, SRS-FUN-05)
+  - name: Stages
+    description: Підтвердження етапів робіт (Campaign Service, SRS-FUN-12)
+  - name: Orders
+    description: Заявки вторинного ринку (Matching Engine Service, SRS-FUN-14 – SRS-FUN-16)
+  - name: Reservations
+    description: Внутрішнє резервування коштів і часток (Ledger & Escrow Service, SRS-FUN-14)
+  - name: Webhooks
+    description: Вебхуки платіжного провайдера (Ledger & Escrow Service, SRS-FUN-05)
+security:
+  - bearerAuth: []
+paths:
+  /api/v1/campaigns/{campaignId}/investments:
+    post:
+      tags: [Investments]
+      operationId: createInvestment
+      summary: Створення інвестиції в кампанію
+      description: |
+        Атомарно резервує суму в межах залишку кампанії та запускає Saga інвестування.
+        Повертає інвестицію в статусі RESERVED; перехід у PAYMENT_PENDING, CONFIRMED або FAILED
+        фіксується Saga і надходить подією.
+        Повторний запит з тим самим Idempotency-Key протягом 24 год повертає результат
+        першого запиту (SRS-NFR-REL-07). Роль: investor.
+      parameters:
+        - $ref: '#/components/parameters/CampaignId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateInvestmentRequest'
+      responses:
+        '201':
+          description: Інвестицію створено, суму зарезервовано
+          headers:
+            Location:
+              description: URI створеної інвестиції
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Investment'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/investments:
+    get:
+      tags: [Investments]
+      operationId: listMyInvestments
+      summary: Список інвестицій поточного інвестора
+      description: |
+        Повертає лише інвестиції власника токена (investorId := sub з JWT); параметра для
+        ідентифікатора інвестора немає. Курсорна пагінація за (createdAt DESC, id DESC).
+        Роль: investor.
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: cursor
+          in: query
+          required: false
+          description: Непрозорий курсор з поля nextCursor попередньої сторінки
+          schema:
+            type: string
+            maxLength: 128
+            pattern: '^[A-Za-z0-9_-]+$'
+        - name: status
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/InvestmentStatus'
+      responses:
+        '200':
+          description: Сторінка інвестицій
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/InvestmentPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/investments/{investmentId}:
+    get:
+      tags: [Investments]
+      operationId: getInvestment
+      summary: Отримання інвестиції
+      description: |
+        Повертає інвестицію поточного інвестора. Роль investor (лише власні) або admin.
+        Для чужої інвестиції повертається 404, а не 403, щоб не розкривати факт її існування.
+      parameters:
+        - $ref: '#/components/parameters/InvestmentId'
+      responses:
+        '200':
+          description: Інвестиція
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Investment'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/campaigns/{campaignId}/stages/{stageId}/decision:
+    put:
+      tags: [Stages]
+      operationId: decideStage
+      summary: Рішення верифікатора щодо етапу робіт
+      description: |
+        Фіксує рішення APPROVED або REJECTED для етапу в статусі SUBMITTED. Рішення може ухвалити
+        лише верифікатор, призначений на етап (work_stages.verifier_id = sub); інакше — 404. Рішення APPROVED
+        ініціює вивільнення траншу в Ledger & Escrow Service подією StageApproved.
+        Операція ідемпотентна: повторне рішення з тим самим значенням повертає 200. Роль: verifier.
+      parameters:
+        - $ref: '#/components/parameters/CampaignId'
+        - $ref: '#/components/parameters/StageId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StageDecisionRequest'
+      responses:
+        '200':
+          description: Рішення зафіксовано
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkStage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/instruments/{instrumentId}/orders:
+    post:
+      tags: [Orders]
+      operationId: placeOrder
+      summary: Подання заявки на вторинному ринку
+      description: |
+        Резервує кошти (BUY) або частки (SELL) і передає заявку в журнал команд рушія.
+        Відповідь 202 означає, що заявку прийнято до зведення; результат зведення надходить
+        через WebSocket-потік виконань. Роль: investor.
+      parameters:
+        - $ref: '#/components/parameters/InstrumentId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PlaceOrderRequest'
+      responses:
+        '202':
+          description: Заявку прийнято
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/instruments/{instrumentId}/orders/{orderId}:
+    delete:
+      tags: [Orders]
+      operationId: cancelOrder
+      summary: Скасування активної заявки
+      description: |
+        Скасовує залишок активної заявки власника та звільняє резерв (SRS-FUN-16). Роль investor.
+        Для заявки іншого власника повертається 404.
+      parameters:
+        - $ref: '#/components/parameters/InstrumentId'
+        - $ref: '#/components/parameters/OrderId'
+      responses:
+        '200':
+          description: Заявку скасовано
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /internal/v1/reservations:
+    post:
+      tags: [Reservations]
+      operationId: createReservation
+      summary: Резервування коштів або часток під заявку
+      description: |
+        Внутрішній виклик Matching Engine Service → Ledger & Escrow Service. Ідемпотентний за orderId:
+        повторний запит для того самого orderId повертає наявний резерв. Тайм-аут на стороні
+        клієнта — 2 с, Circuit Breaker (SRS-NFR-REL-06). Автентифікація — JWT сервісного облікового
+        запису (OAuth 2.0 Client Credentials) з роллю service.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateReservationRequest'
+      responses:
+        '201':
+          description: Резерв створено
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Reservation'
+        '200':
+          description: Резерв для orderId уже існує
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Reservation'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /internal/v1/reservations/{orderId}:
+    delete:
+      tags: [Reservations]
+      operationId: releaseReservation
+      summary: Звільнення резерву заявки
+      description: Звільняє активний резерв після скасування або відхилення заявки. Ідемпотентний.
+      parameters:
+        - $ref: '#/components/parameters/OrderId'
+      responses:
+        '200':
+          description: Резерв звільнено або вже був звільнений
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Reservation'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/webhooks/payments:
+    post:
+      tags: [Webhooks]
+      operationId: handlePaymentWebhook
+      summary: Вебхук статусу платежу від платіжного провайдера
+      description: |
+        Bearer-токен не використовується: запит автентифікується підписом HMAC-SHA256 від
+        рядка "{X-Timestamp}.{тіло запиту}" спільним секретом провайдера. Запит із міткою часу,
+        старшою за 300 с, або з недійсним підписом відхиляється з кодом 401. Повторна доставка
+        того самого eventId повертає 204 без повторної обробки (processed_messages).
+      security: []
+      parameters:
+        - name: X-Signature
+          in: header
+          required: true
+          schema:
+            type: string
+            pattern: '^[0-9a-f]{64}$'
+        - name: X-Timestamp
+          in: header
+          required: true
+          description: Час формування запиту, Unix time у секундах
+          schema:
+            type: integer
+            format: int64
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PaymentWebhookEvent'
+      responses:
+        '204':
+          description: Подію прийнято (у тому числі повторну)
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: |
+        Access token Keycloak (JWT, RS256, строк дії не більше 5 хв, SRS-NFR-SEC-01).
+        Ролі в claim realm_access.roles: investor, issuer, verifier, admin, service.
+  parameters:
+    CampaignId:
+      name: campaignId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    InvestmentId:
+      name: investmentId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    StageId:
+      name: stageId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    InstrumentId:
+      name: instrumentId
+      in: path
+      required: true
+      description: Ідентифікатор інструмента; збігається з ідентифікатором кампанії
+      schema:
+        type: string
+        format: uuid
+    OrderId:
+      name: orderId
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      description: Ключ запиту, сформований клієнтом; зберігається 24 год (SRS-NFR-REL-07)
+      schema:
+        type: string
+        minLength: 16
+        maxLength: 64
+        pattern: '^[A-Za-z0-9_-]+$'
+  schemas:
+    CreateInvestmentRequest:
+      type: object
+      additionalProperties: false
+      required: [amountMinor]
+      properties:
+        amountMinor:
+          type: integer
+          format: int64
+          minimum: 100000
+          maximum: 100000000
+          description: Сума в копійках; має бути кратною ціні частки кампанії
+          example: 250000
+    Investment:
+      type: object
+      required: [id, campaignId, investorId, amountMinor, shares, status, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        campaignId:
+          type: string
+          format: uuid
+        investorId:
+          type: string
+          format: uuid
+        amountMinor:
+          type: integer
+          format: int64
+          minimum: 1
+        shares:
+          type: integer
+          format: int64
+          minimum: 1
+        status:
+          $ref: '#/components/schemas/InvestmentStatus'
+        paymentUrl:
+          type: string
+          format: uri
+          maxLength: 2048
+          nullable: true
+          description: Сторінка оплати платіжного провайдера; заповнюється у статусі PAYMENT_PENDING
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    InvestmentPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          maxItems: 100
+          items:
+            $ref: '#/components/schemas/Investment'
+        nextCursor:
+          type: string
+          nullable: true
+          description: null, якщо сторінка остання
+    InvestmentStatus:
+      type: string
+      enum: [RESERVED, PAYMENT_PENDING, CONFIRMED, CANCELLED, FAILED]
+    StageDecisionRequest:
+      type: object
+      additionalProperties: false
+      required: [decision]
+      properties:
+        decision:
+          type: string
+          enum: [APPROVED, REJECTED]
+        comment:
+          type: string
+          maxLength: 500
+          description: Обов'язковий для REJECTED
+    WorkStage:
+      type: object
+      required: [id, campaignId, seq, title, trancheBp, status]
+      properties:
+        id:
+          type: string
+          format: uuid
+        campaignId:
+          type: string
+          format: uuid
+        seq:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 100
+        title:
+          type: string
+          maxLength: 200
+        trancheBp:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 10000
+          description: Частка траншу в базисних пунктах
+        status:
+          $ref: '#/components/schemas/StageStatus'
+        verifierId:
+          type: string
+          format: uuid
+        decidedAt:
+          type: string
+          format: date-time
+    StageStatus:
+      type: string
+      enum: [PENDING, SUBMITTED, APPROVED, REJECTED]
+    PlaceOrderRequest:
+      type: object
+      additionalProperties: false
+      required: [side, type, quantity]
+      properties:
+        side:
+          $ref: '#/components/schemas/Side'
+        type:
+          $ref: '#/components/schemas/OrderType'
+        priceMinor:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 100000000
+          description: |
+            Ціна однієї частки в копійках. Для LIMIT — лімітна ціна (обов'язкова). Для MARKET — гранична
+            ціна захисту: обов'язкова для BUY (визначає суму резерву ціна × кількість), необов'язкова
+            для SELL; угоди гірше за цю ціну не виконуються, невиконаний залишок скасовується (IM-12).
+        quantity:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 1000000
+    Order:
+      type: object
+      required: [id, instrumentId, side, type, quantity, remainingQuantity, status, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        instrumentId:
+          type: string
+          format: uuid
+        side:
+          $ref: '#/components/schemas/Side'
+        type:
+          $ref: '#/components/schemas/OrderType'
+        priceMinor:
+          type: integer
+          format: int64
+        quantity:
+          type: integer
+          format: int64
+        remainingQuantity:
+          type: integer
+          format: int64
+        status:
+          $ref: '#/components/schemas/OrderStatus'
+        createdAt:
+          type: string
+          format: date-time
+    Side:
+      type: string
+      enum: [BUY, SELL]
+    OrderType:
+      type: string
+      enum: [LIMIT, MARKET]
+    OrderStatus:
+      type: string
+      enum: [NEW, PARTIALLY_FILLED, FILLED, CANCELLED, REJECTED]
+    CreateReservationRequest:
+      type: object
+      additionalProperties: false
+      required: [orderId, ownerId, instrumentId, side, amount]
+      properties:
+        orderId:
+          type: string
+          format: uuid
+        ownerId:
+          type: string
+          format: uuid
+        instrumentId:
+          type: string
+          format: uuid
+        side:
+          $ref: '#/components/schemas/Side'
+        amount:
+          type: integer
+          format: int64
+          minimum: 1
+          description: 'Одиниці визначаються стороною: для BUY — копійки (ціна × кількість), для SELL — кількість часток'
+    Reservation:
+      type: object
+      required: [id, orderId, accountId, amount, status, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        orderId:
+          type: string
+          format: uuid
+        accountId:
+          type: string
+          format: uuid
+        amount:
+          type: integer
+          format: int64
+        status:
+          $ref: '#/components/schemas/ReservationStatus'
+        createdAt:
+          type: string
+          format: date-time
+    ReservationStatus:
+      type: string
+      enum: [ACTIVE, CONSUMED, RELEASED]
+    PaymentWebhookEvent:
+      type: object
+      additionalProperties: false
+      required: [eventId, paymentId, investmentId, status, amountMinor, occurredAt]
+      properties:
+        eventId:
+          type: string
+          format: uuid
+        paymentId:
+          type: string
+          maxLength: 64
+        investmentId:
+          type: string
+          format: uuid
+        status:
+          type: string
+          enum: [SUCCEEDED, FAILED]
+        amountMinor:
+          type: integer
+          format: int64
+          minimum: 1
+        occurredAt:
+          type: string
+          format: date-time
+    ProblemDetails:
+      type: object
+      description: RFC 9457 Problem Details
+      required: [type, title, status]
+      properties:
+        type:
+          type: string
+          format: uri
+          example: https://api.crowdinvest.local/problems/insufficient-remaining
+        title:
+          type: string
+          example: Сума перевищує залишок кампанії
+        status:
+          type: integer
+          format: int32
+          example: 422
+        detail:
+          type: string
+        instance:
+          type: string
+        traceId:
+          type: string
+          description: W3C trace-id для кореляції з Jaeger
+          pattern: '^[0-9a-f]{32}$'
+        errors:
+          type: array
+          description: Помилки валідації полів (для 400)
+          items:
+            type: object
+            required: [field, message]
+            properties:
+              field:
+                type: string
+              message:
+                type: string
+  responses:
+    BadRequest:
+      description: Некоректний запит, помилка валідації полів
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+    Unauthorized:
+      description: Відсутній, прострочений або недійсний JWT
+      headers:
+        WWW-Authenticate:
+          schema:
+            type: string
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+    Forbidden:
+      description: Роль користувача не дозволяє операцію
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+    NotFound:
+      description: Ресурс не знайдено або він не належить користувачу (захист від BOLA/IDOR)
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+    Conflict:
+      description: Недопустимий перехід стану або конфлікт версії (оптимістичне блокування)
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+    UnprocessableEntity:
+      description: Порушення бізнес-правила (нестача залишку кампанії, коштів або часток, сума не кратна ціні частки)
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+    TooManyRequests:
+      description: Перевищено ліміт 100 запитів/с на користувача (SRS-NFR-SEC-04)
+      headers:
+        Retry-After:
+          description: Кількість секунд до повторної спроби
+          schema:
+            type: integer
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+    PayloadTooLarge:
+      description: Тіло запиту перевищує 16 КіБ
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+    InternalError:
+      description: Внутрішня помилка; деталі не розкриваються, повертається traceId
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
+    ServiceUnavailable:
+      description: Залежний сервіс недоступний або розімкнено Circuit Breaker
+      headers:
+        Retry-After:
+          schema:
+            type: integer
+      content:
+        application/problem+json:
+          schema:
+            $ref: '#/components/schemas/ProblemDetails'
