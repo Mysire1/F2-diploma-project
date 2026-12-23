@@ -10,7 +10,6 @@ import java.time.Instant;
 import java.util.UUID;
 import org.hibernate.annotations.Immutable;
 
-/** Проводка; таблиця лише доповнюється (SRS-NFR-DATA-02). */
 @Entity
 @Immutable
 @Table(name = "postings")

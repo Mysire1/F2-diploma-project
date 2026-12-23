@@ -17,13 +17,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 
-/**
- * Прикладний сервіс резервування під заявки вторинного ринку (2.3, {@code SettlementService}; UC-02, крок 4).
- *
- * <p>Резерв — переказ з рахунку {@code CASH} (купівля) або {@code SHARES} (продаж) на відповідний рахунок
- * резерву парою проводок в одній транзакції з блокуванням рахунку-джерела. Повторний запит для того самого
- * {@code orderId} повертає наявний резерв без повторного списання (ідемпотентність за {@code orderId}).
- */
 public final class SettlementService {
 
     public static final String BUY = "BUY";
@@ -43,7 +36,6 @@ public final class SettlementService {
         this.clock = Objects.requireNonNull(clock, "clock");
     }
 
-    /** Результат резервування: {@code created = false} для повторного запиту (HTTP 200 замість 201). */
     public record ReservationResult(Reservation reservation, boolean created) {
     }
 
@@ -83,7 +75,6 @@ public final class SettlementService {
         return new ReservationResult(reservation, true);
     }
 
-    /** Звільнення резерву після скасування або відхилення заявки (AF-02B, EF-02A, EF-02B); ідемпотентне. */
     public Reservation release(UUID orderId) {
         return transactions.inTransaction(() -> {
             Reservation reservation = ledger.lockReservation(orderId)

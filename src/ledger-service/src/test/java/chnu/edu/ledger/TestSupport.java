@@ -22,7 +22,6 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.kafka.KafkaContainer;
 
-/** Контейнери, ключі JWT і властивості інтеграційних тестів Ledger. */
 final class TestSupport {
 
     static final String ISSUER = "https://keycloak.test/realms/crowdinvest";

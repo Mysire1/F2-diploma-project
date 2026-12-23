@@ -17,12 +17,6 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
 
-/**
- * Публікує неопубліковані події {@code ledger_outbox} у Kafka і позначає їх {@code published_at}
- * (2.3, {@code OutboxRelay}). Рядки блокуються {@code FOR UPDATE SKIP LOCKED}, тому кілька реплік не
- * публікують ту саму подію одночасно; за помилки публікації транзакція відкочується, і подія повторюється
- * на наступному циклі (доставка «щонайменше один раз», дублікати відкидає Idempotent Consumer за {@code eventId}).
- */
 @Component
 class OutboxRelay {
 

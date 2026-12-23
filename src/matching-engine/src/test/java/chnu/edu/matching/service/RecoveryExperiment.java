@@ -22,11 +22,6 @@ import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.ConfigurableApplicationContext;
 
-/**
- * Експеримент SRS-NFR-REL-04: час відновлення рушія після перезапуску. Запускається окремою задачею
- * {@code ./gradlew :matching-engine:recoveryExperiment}; сирі результати й опис середовища записуються в
- * {@code experiments/<дата>-matching-recovery/}.
- */
 @Tag("experiment")
 class RecoveryExperiment {
 

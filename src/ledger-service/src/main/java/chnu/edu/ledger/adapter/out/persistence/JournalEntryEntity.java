@@ -13,7 +13,6 @@ import org.hibernate.annotations.Immutable;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
-/** Заголовок операції; таблиця лише доповнюється (SRS-NFR-DATA-02). */
 @Entity
 @Immutable
 @Table(name = "journal_entries")

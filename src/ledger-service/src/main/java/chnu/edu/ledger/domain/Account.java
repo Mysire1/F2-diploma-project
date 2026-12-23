@@ -3,11 +3,6 @@ package chnu.edu.ledger.domain;
 import java.util.Objects;
 import java.util.UUID;
 
-/**
- * Рахунок з матеріалізованим залишком (2.7.2). Рахунок з {@code instrumentId} обліковується в частках,
- * без нього — у копійках (IM-16). Залишок усіх рахунків, крім {@code CLEARING}, не може стати від'ємним;
- * списання понад залишок відхиляється до запису проводок.
- */
 public record Account(UUID id, UUID ownerId, AccountType type, UUID instrumentId, long balance) {
 
     public Account {

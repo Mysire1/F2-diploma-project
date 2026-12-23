@@ -7,13 +7,6 @@ import java.security.NoSuchAlgorithmException;
 import java.util.Objects;
 import java.util.UUID;
 
-/**
- * Ідентифікатори UUID версії 5 (RFC 9562, розділ 5.5): SHA-1 від простору імен та імені.
- *
- * <p>Однакові простір імен і ім'я завжди дають однаковий UUID. Використовується там, де ідентифікатор
- * має бути відтворюваним: {@code orderId := UUIDv5(sub, Idempotency-Key)} (UC-02, крок 3) і ідентифікатори
- * угод рушія, що обчислюються з послідовності команд.
- */
 public final class UuidV5 {
 
     private UuidV5() {

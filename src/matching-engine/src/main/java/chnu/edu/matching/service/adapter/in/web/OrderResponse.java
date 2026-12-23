@@ -7,7 +7,6 @@ import chnu.edu.matching.service.application.order.OrderView;
 import java.time.Instant;
 import java.util.UUID;
 
-/** Схема {@code Order} контракту. */
 public record OrderResponse(
         UUID id,
         UUID instrumentId,

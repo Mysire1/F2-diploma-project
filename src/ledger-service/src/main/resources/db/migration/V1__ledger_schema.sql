@@ -1,5 +1,3 @@
--- Ledger DB (2.7.2) with the index plan of 2.7.5.
-
 CREATE TYPE owner_type AS ENUM ('INVESTOR', 'ISSUER', 'PLATFORM');
 CREATE TYPE account_type AS ENUM ('CASH', 'ESCROW', 'CLEARING', 'SHARES', 'RESERVED_CASH', 'RESERVED_SHARES');
 CREATE TYPE entry_type AS ENUM ('INVESTMENT', 'TRANCHE_RELEASE', 'TRADE_SETTLEMENT', 'PAYOUT', 'REFUND',
@@ -22,8 +20,6 @@ CREATE TABLE accounts (
     CONSTRAINT accounts_owner_type_currency_instrument_uk
         UNIQUE NULLS NOT DISTINCT (owner_id, account_type, currency, instrument_id),
     CONSTRAINT accounts_balance_non_negative_chk CHECK (account_type = 'CLEARING' OR balance_minor >= 0),
-    -- Share accounts are kept in shares of one instrument, money accounts in a currency. A CLEARING account
-    -- may be kept in shares (IM-16): its negative balance equals the shares issued for the instrument.
     CONSTRAINT accounts_units_chk CHECK (
         (currency IS NULL AND instrument_id IS NOT NULL
             AND account_type IN ('SHARES', 'RESERVED_SHARES', 'CLEARING'))
@@ -48,7 +44,6 @@ CREATE TABLE postings (
     created_at   timestamptz NOT NULL
 );
 
--- SRS-NFR-REL-01: the postings of every journal entry must sum to zero at COMMIT.
 CREATE FUNCTION postings_entry_balanced() RETURNS trigger
     LANGUAGE plpgsql AS
 $$

@@ -22,10 +22,6 @@ import org.apache.kafka.common.serialization.StringSerializer;
 import org.springframework.boot.autoconfigure.kafka.KafkaProperties;
 import org.springframework.stereotype.Component;
 
-/**
- * Запис команд API в журнал {@code orders.commands} окремим нетранзакційним продюсером з
- * {@code acks = all}; запис, не підтверджений за 2 с, вважається невдалим (EF-02B).
- */
 @Component
 public class KafkaCommandJournal implements CommandJournal {
 

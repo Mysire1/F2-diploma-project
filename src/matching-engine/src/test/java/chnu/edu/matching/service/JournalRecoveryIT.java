@@ -16,7 +16,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.ConfigurableApplicationContext;
 
-/** Інтеграційний тест журналу команд, знімків і відновлення на реальних Kafka та PostgreSQL. */
 class JournalRecoveryIT {
 
     private static final List<UUID> INSTRUMENTS = List.of(new UUID(1, 1), new UUID(1, 2), new UUID(1, 3));

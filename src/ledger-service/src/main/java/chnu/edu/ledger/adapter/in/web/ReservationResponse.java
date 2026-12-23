@@ -5,7 +5,6 @@ import chnu.edu.ledger.domain.ReservationStatus;
 import java.time.Instant;
 import java.util.UUID;
 
-/** Схема {@code Reservation} контракту. */
 public record ReservationResponse(UUID id, UUID orderId, UUID accountId, long amount, ReservationStatus status,
                                   Instant createdAt) {
 

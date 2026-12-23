@@ -16,11 +16,6 @@ import java.util.UUID;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Component;
 
-/**
- * Реалізація {@link LedgerRepository} на Spring Data JPA (2.3, {@code JpaLedgerAdapter}). Операція,
- * проводки й нові залишки рахунків зберігаються в транзакції виклику; відкладений тригер бази повторно
- * перевіряє, що сума проводок операції дорівнює нулю.
- */
 @Component
 class JpaLedgerAdapter implements LedgerRepository {
 

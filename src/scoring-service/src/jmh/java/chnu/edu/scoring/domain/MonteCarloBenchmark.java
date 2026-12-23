@@ -8,10 +8,6 @@ import org.openjdk.jmh.annotations.OutputTimeUnit;
 import org.openjdk.jmh.annotations.Scope;
 import org.openjdk.jmh.annotations.State;
 
-/**
- * Бенчмарк SRS-NFR-PERF-05: моделювання 10 000 сценаріїв Монте-Карло для однієї кампанії повинно
- * виконуватися не довше 2 с (p95). Один виклик — повне моделювання з новим seed.
- */
 @State(Scope.Thread)
 @BenchmarkMode(Mode.SampleTime)
 @OutputTimeUnit(TimeUnit.MILLISECONDS)

@@ -5,7 +5,6 @@ import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import java.util.UUID;
 
-/** Схема {@code CreateReservationRequest} контракту; невідомі поля відхиляє Jackson (2.4.4). */
 public record CreateReservationRequest(
         @NotNull UUID orderId,
         @NotNull UUID ownerId,
