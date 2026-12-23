@@ -1,0 +1,26 @@
+dependencies {
+    testImplementation platform(libs.spring.boot.dependencies)
+    testImplementation libs.testcontainers.junit.jupiter
+    testImplementation libs.testcontainers.kafka
+    testImplementation libs.testcontainers.postgresql
+    testImplementation libs.kafka.clients
+    testImplementation libs.jackson.databind
+    testRuntimeOnly libs.postgresql
+}
+
+def services = [':ledger-service', ':campaign-service', ':psp-stub']
+
+tasks.named('test') {
+    services.each { dependsOn "${it}:bootJar" }
+    inputs.files(services.collect { project(it).layout.buildDirectory.dir('libs') })
+    def launcher = javaToolchains.launcherFor { languageVersion = JavaLanguageVersion.of(21) }
+    def logs = layout.buildDirectory.dir('service-logs')
+    doFirst {
+        services.each {
+            def name = it.substring(1)
+            systemProperty "jar.${name}", project(it).tasks.named('bootJar').get().archiveFile.get().asFile.absolutePath
+        }
+        systemProperty 'java.launcher', launcher.get().executablePath.asFile.absolutePath
+        systemProperty 'logs.dir', logs.get().asFile.absolutePath
+    }
+}
