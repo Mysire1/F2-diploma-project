@@ -83,8 +83,29 @@ final class JournalHarness implements AutoCloseable {
     }
 
     ConfigurableApplicationContext start() {
-        return new SpringApplicationBuilder(MatchingEngineApplication.class)
+        ConfigurableApplicationContext context = new SpringApplicationBuilder(MatchingEngineApplication.class)
                 .run(Stream.of(extraProperties).map(p -> "--" + p).toArray(String[]::new));
+        awaitLeaders(commandsTopic, Duration.ofSeconds(60));
+        return context;
+    }
+
+    /**
+     * Чекає, доки всі розділи щойно створеного топіка отримають лідера. Без цього ідемпотентний продюсер
+     * може отримати NOT_LEADER_OR_FOLLOWER і зависнути до delivery.timeout (спостерігалося на CI).
+     */
+    private void awaitLeaders(String topic, Duration timeout) {
+        await(timeout, () -> {
+            try {
+                return admin.describeTopics(List.of(topic)).allTopicNames().get().get(topic).partitions().stream()
+                        .allMatch(partition -> partition.leader() != null && !partition.leader().isEmpty()
+                                && !partition.isr().isEmpty());
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                return false;
+            } catch (ExecutionException e) {
+                return false;
+            }
+        });
     }
 
     static CommandProcessor processor(ConfigurableApplicationContext context) {
