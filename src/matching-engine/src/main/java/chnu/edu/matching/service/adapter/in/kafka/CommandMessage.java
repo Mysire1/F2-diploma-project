@@ -30,7 +30,7 @@ public record CommandMessage(
     public static CommandMessage of(EngineCommand command) {
         return switch (command) {
             case PlaceOrder p -> new CommandMessage(SCHEMA_VERSION, Type.PLACE, p.orderId(), p.ownerId(), p.side(),
-                    p.type(), p.type() == OrderType.LIMIT ? p.priceMinor() : null, p.quantity(), p.submittedAt());
+                    p.type(), p.priceMinor() > 0 ? p.priceMinor() : null, p.quantity(), p.submittedAt());
             case CancelOrder c -> new CommandMessage(SCHEMA_VERSION, Type.CANCEL, c.orderId(), c.ownerId(),
                     null, null, null, null, null);
         };

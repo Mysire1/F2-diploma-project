@@ -17,6 +17,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.NavigableMap;
+import java.util.Optional;
 import java.util.OptionalLong;
 import java.util.TreeMap;
 import java.util.UUID;
@@ -127,6 +128,37 @@ public final class OrderBook {
         return before - knownOrders.size();
     }
 
+    /** Активна заявка за ідентифікатором. */
+    public Optional<RestingOrder> restingOrder(UUID orderId) {
+        return Optional.ofNullable(active.get(orderId)).map(Order::view);
+    }
+
+    /** Відома заявка вікна дедуплікації (власник і час подання). */
+    public Optional<KnownOrder> knownOrder(UUID orderId) {
+        return Optional.ofNullable(knownOrders.get(orderId));
+    }
+
+    /** Активні заявки власника в порядку Price-Time Priority. */
+    public List<RestingOrder> ordersOf(UUID ownerId) {
+        return restingOrders().stream().filter(order -> order.ownerId().equals(ownerId)).toList();
+    }
+
+    /** Агрегований стакан: до {@code levels} найкращих рівнів сторони з сумарним обсягом. */
+    public List<PriceLevel> depth(Side side, int levels) {
+        List<PriceLevel> result = new ArrayList<>(Math.min(levels, levels(side).size()));
+        for (Map.Entry<Long, ArrayDeque<Order>> level : levels(side).entrySet()) {
+            if (result.size() == levels) {
+                break;
+            }
+            long volume = 0;
+            for (Order order : level.getValue()) {
+                volume = Math.addExact(volume, order.remaining());
+            }
+            result.add(new PriceLevel(level.getKey(), volume));
+        }
+        return result;
+    }
+
     MatchResult place(PlaceOrder command) {
         OrderRejected.Reason invalid = validate(command);
         if (invalid != null) {
@@ -184,7 +216,7 @@ public final class OrderBook {
         while (incoming.remaining() > 0 && !opposite.isEmpty()) {
             Map.Entry<Long, ArrayDeque<Order>> best = opposite.firstEntry();
             long levelPrice = best.getKey();
-            if (incoming.type() == OrderType.LIMIT && !crosses(incoming, levelPrice)) {
+            if (hasPriceLimit(incoming) && !crosses(incoming, levelPrice)) {
                 return Stop.NO_CROSS;
             }
             ArrayDeque<Order> level = best.getValue();
@@ -242,6 +274,11 @@ public final class OrderBook {
     private MatchResult rejected(UUID orderId, UUID ownerId, OrderRejected.Reason reason) {
         return new MatchResult(orderId, OrderStatus.REJECTED, 0, 0,
                 List.of(new OrderRejected(instrumentId, orderId, ownerId, reason)));
+    }
+
+    /** Лімітна заявка або ринкова заявка з граничною ціною захисту (IM-12) не виконується гірше за свою ціну. */
+    private static boolean hasPriceLimit(Order incoming) {
+        return incoming.type() == OrderType.LIMIT || incoming.priceMinor() > 0;
     }
 
     private static boolean crosses(Order incoming, long levelPrice) {

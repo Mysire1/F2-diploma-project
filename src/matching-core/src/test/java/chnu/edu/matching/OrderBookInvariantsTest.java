@@ -116,7 +116,7 @@ class OrderBookInvariantsTest {
                 if (event instanceof TradeExecuted trade) {
                     assertThat(trade.buyerId()).isNotEqualTo(trade.sellerId());
                     assertThat(trade.quantity()).isPositive();
-                    if (command instanceof PlaceOrder place && place.type() == OrderType.LIMIT) {
+                    if (command instanceof PlaceOrder place && place.priceMinor() > 0) {
                         if (place.side() == Side.BUY) {
                             assertThat(trade.priceMinor()).isLessThanOrEqualTo(place.priceMinor());
                         } else {
@@ -167,6 +167,7 @@ class OrderBookInvariantsTest {
         }
         UUID orderId = new UUID(9, ((long) action.ownerIndex() << 32) | (placed.size() + 1L));
         placed.add(orderId);
-        return new PlaceOrder(orderId, owner, action.side(), action.type(), action.priceMinor(), action.quantity(), T0);
+        long price = action.type() == OrderType.MARKET && action.cancelIndex() % 2 == 0 ? 0 : action.priceMinor();
+        return new PlaceOrder(orderId, owner, action.side(), action.type(), price, action.quantity(), T0);
     }
 }

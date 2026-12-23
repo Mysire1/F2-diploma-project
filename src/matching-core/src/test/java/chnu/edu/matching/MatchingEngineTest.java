@@ -206,6 +206,24 @@ class MatchingEngineTest {
         }
 
         @Test
+        @DisplayName("SRS-FUN-15: market order with a protection price does not trade worse than the limit (IM-12)")
+        void marketOrderWithProtectionPrice() {
+            limit(ALICE, Side.SELL, 50_000, 3);
+            limit(BOB, Side.SELL, 90_000, 5);
+
+            MatchResult result = engine.handle(INSTRUMENT,
+                    PlaceOrder.market(newId(), CAROL, Side.BUY, 60_000, 10, T0));
+
+            assertThat(trades(result)).extracting(TradeExecuted::priceMinor).containsExactly(50_000L);
+            assertThat(result.status()).isEqualTo(OrderStatus.CANCELLED);
+            assertThat(last(result, OrderCancelled.class))
+                    .satisfies(c -> assertThat(c.cancelledQuantity()).isEqualTo(7))
+                    .satisfies(c -> assertThat(c.reason()).isEqualTo(OrderCancelled.Reason.NO_LIQUIDITY));
+            assertThat(book().bestBid()).isEmpty();
+            assertThat(book().volumeAt(Side.SELL, 90_000)).isEqualTo(5);
+        }
+
+        @Test
         @DisplayName("SRS-FUN-15: fully filled market order is FILLED and never rests")
         void marketOrderFilled() {
             limit(ALICE, Side.BUY, 50_000, 10);
@@ -423,6 +441,22 @@ class MatchingEngineTest {
             commands.forEach(command -> results.add(replay.handle(INSTRUMENT, command)));
             return results;
         }
+    }
+
+    @Test
+    @DisplayName("API-WS-01: depth aggregates up to N best levels; order lookups by id and owner")
+    void depthAndLookups() {
+        UUID first = limit(ALICE, Side.BUY, 49_000, 2).orderId();
+        limit(BOB, Side.BUY, 49_000, 3);
+        limit(ALICE, Side.BUY, 48_000, 1);
+        limit(CAROL, Side.BUY, 47_000, 1);
+
+        assertThat(book().depth(Side.BUY, 2)).containsExactly(new PriceLevel(49_000, 5), new PriceLevel(48_000, 1));
+        assertThat(book().depth(Side.SELL, 10)).isEmpty();
+        assertThat(book().restingOrder(first)).hasValueSatisfying(o -> assertThat(o.quantity()).isEqualTo(2));
+        assertThat(book().restingOrder(newId())).isEmpty();
+        assertThat(book().knownOrder(first)).hasValueSatisfying(k -> assertThat(k.submittedAt()).isEqualTo(T0));
+        assertThat(book().ordersOf(ALICE)).extracting(RestingOrder::priceMinor).containsExactly(49_000L, 48_000L);
     }
 
     @Test

@@ -19,7 +19,7 @@ final class Order {
         this.ownerId = command.ownerId();
         this.side = command.side();
         this.type = command.type();
-        this.priceMinor = command.type() == OrderType.LIMIT ? command.priceMinor() : 0;
+        this.priceMinor = Math.max(command.priceMinor(), 0);
         this.quantity = command.quantity();
         this.sequence = sequence;
         this.remaining = command.quantity();
