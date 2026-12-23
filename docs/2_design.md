@@ -47,6 +47,7 @@
 | --- | --- | --- | --- |
 | [ADR-001](adr/0001-choice-of-technology.md) | Apache Kafka як брокер доменних подій і журнал команд рушія | Approved | [SRS-NFR-SCAL-02](srs.md#srs-nfr-scal-02), [SRS-NFR-REL-02](srs.md#srs-nfr-rel-02), [SRS-NFR-REL-04](srs.md#srs-nfr-rel-04) |
 | [ADR-002](adr/0002-matching-journal-exactly-once.md) | Транзакції Kafka (exactly-once) для журналу команд рушія, топік подій `matching.events`, знімки на рівні розділу | Approved | [SRS-NFR-REL-02](srs.md#srs-nfr-rel-02), [SRS-NFR-REL-04](srs.md#srs-nfr-rel-04), [SRS-NFR-SCAL-02](srs.md#srs-nfr-scal-02) |
+| [ADR-003](adr/0003-reservation-release-from-event-stream.md) | Звільнення залишку резерву Ledger за подіями рушія в порядку журналу; `buyPriceMinor` у `TradeExecuted` | Proposed | [SRS-FUN-13](srs.md#srs-fun-13), [SRS-FUN-14](srs.md#srs-fun-14), [SRS-FUN-16](srs.md#srs-fun-16) |
 
 ## 2.2. Контекстне та контейнерне моделювання системи (C4 Model)
 
@@ -681,7 +682,7 @@ flowchart TB
 | 3 | — | Matching Engine Service перевіряє роль `investor` і DTO (для `LIMIT` поле `priceMinor` обов'язкове); `orderId := UUIDv5(sub, Idempotency-Key)`, тому повторний запит отримує той самий `orderId`; `ownerId := sub` |
 | 4 | — | Виклик `POST /internal/v1/reservations` з токеном сервісного облікового запису: `{orderId, ownerId, instrumentId, side: BUY, amount: 520000}` (тайм-аут 2 с). Ledger у транзакції блокує рахунок `CASH` інвестора (`FOR UPDATE`), перевіряє `balance_minor ≥ 520000`, проводить `CASH −520000`, `RESERVED_CASH +520000`, вставляє `reservations (status = 'ACTIVE')` і outbox `ReservationCreated`; відповідь `201` |
 | 5 | — | Команда `PlaceOrder` записується в `orders.commands` з ключем `instrumentId` (`acks = all`); клієнт отримує `202 Accepted` з `Order {status: NEW}`; затримка p95 ≤ 100 мс |
-| 6 | Інвестор бачить «Заявку прийнято» | Потік книги інструмента читає команду і виконує алгоритм 2.6.4: найкращий `ask` — 500,00 грн × 10 часток; угода за ціною заявки, що стояла в книзі (500,00 грн); публікується `TradeExecuted {tradeId, buyOrderId, sellOrderId, priceMinor: 50000, quantity: 10}` |
+| 6 | Інвестор бачить «Заявку прийнято» | Потік книги інструмента читає команду і виконує алгоритм 2.6.4: найкращий `ask` — 500,00 грн × 10 часток; угода за ціною заявки, що стояла в книзі (500,00 грн); публікується `TradeExecuted {tradeId, buyOrderId, sellOrderId, priceMinor: 50000, buyPriceMinor: 52000, quantity: 10}` (IM-20) |
 | 7 | — | Ledger споживає `TradeExecuted`, перевіряє `tradeId` у `processed_messages` і в одній транзакції виконує розрахунок «поставка проти оплати»: `RESERVED_CASH(покупець) −500000`, `CASH(продавець) +500000`, `RESERVED_SHARES(продавець) −10`, `SHARES(покупець) +10`; різниця ціни `RESERVED_CASH −20000`, `CASH(покупець) +20000` повертається покупцю; резерви — `CONSUMED`; outbox `TradeSettled` |
 | 8 | Інвестор бачить статус «Виконано», 10 часток у портфелі і повернення 200,00 грн | Matching Engine Service надсилає виконання власникам обох заявок через `API-WS-01`; Notification Service надсилає лист не пізніше ніж за 60 с |
 
@@ -712,7 +713,7 @@ flowchart TB
 | --- | --- | --- |
 | 1 | — | Алгоритм 2.6.4 виконує 4 частки; залишок 6 часток стає в книгу на рівні 520,00 грн; статус `PARTIALLY_FILLED`; розрахунок за 4 частками — як на кроці 7 |
 | 2 | Інвестор натискає «Скасувати залишок» | `DELETE /api/v1/instruments/{instrumentId}/orders/{orderId}`; сервіс перевіряє `owner_id = sub` (для чужої заявки — `404`) і записує команду `CancelOrder` |
-| 3 | — | Потік книги видаляє залишок із черги рівня; Matching Engine Service викликає `DELETE /internal/v1/reservations/{orderId}`; Ledger проводить `RESERVED_CASH −312000`, `CASH +312000`, резерв — `RELEASED` |
+| 3 | — | Потік книги видаляє залишок із черги рівня і публікує `OrderCancelled`; Ledger споживає подію після розрахунку попередніх угод заявки (той самий розділ `matching.events`) і проводить `RESERVED_CASH −312000`, `CASH +312000`, резерв — `RELEASED` (IM-20, [ADR-003](adr/0003-reservation-release-from-event-stream.md)) |
 | 4 | Інвестор бачить статус «Скасовано», виконано 4 з 10 | Відповідь `200` з `Order {status: CANCELLED, remainingQuantity: 0}` |
 
 **Exception Flows.**
@@ -1123,6 +1124,7 @@ erDiagram
     uuid account_id FK
     uuid order_id UK "заявка Matching Engine"
     bigint amount "копійки для RESERVED_CASH, частки для RESERVED_SHARES"
+    bigint consumed "використано розрахунками угод, IM-20"
     reservation_status status "ACTIVE, CONSUMED, RELEASED"
     timestamptz created_at
     timestamptz updated_at
@@ -1173,7 +1175,7 @@ erDiagram
 | `journal_entries` | Заголовок бухгалтерської операції | `UNIQUE (idempotency_key)` — повторна операція відхиляється на рівні СУБД |
 | `postings` | Проводки подвійного запису ([SRS-FUN-10](srs.md#srs-fun-10)) | `CHECK (amount_minor <> 0)`; відкладений тригер `CONSTRAINT TRIGGER ... DEFERRABLE INITIALLY DEFERRED` перевіряє `SUM(amount_minor) = 0` для кожного `entry_id` під час `COMMIT` ([SRS-NFR-REL-01](srs.md#srs-nfr-rel-01)) |
 | `escrow_tranches` | Транші ескроу ([SRS-FUN-11](srs.md#srs-fun-11), [SRS-FUN-12](srs.md#srs-fun-12)) | `UNIQUE (stage_id)`; `released_entry_id IS NOT NULL` тоді й лише тоді, коли `status = 'RELEASED'` |
-| `reservations` | Резерви під заявки ([SRS-FUN-14](srs.md#srs-fun-14)) | `UNIQUE (order_id)`; `CHECK (amount > 0)` |
+| `reservations` | Резерви під заявки ([SRS-FUN-14](srs.md#srs-fun-14)); `consumed` — частина резерву, використана розрахунками угод (IM-20) | `UNIQUE (order_id)`; `CHECK (amount > 0)`; `CHECK (consumed BETWEEN 0 AND amount)` |
 | `saga_instances` | Стан оркестрованої Saga ([SRS-NFR-REL-03](srs.md#srs-nfr-rel-03)); `payload` містить дані інвестиції, платежу і час наступної спроби запиту платежу (IM-19) | `UNIQUE (business_key)` |
 | `processed_messages` | Idempotent Consumer ([SRS-NFR-REL-02](srs.md#srs-nfr-rel-02)) | PK `(consumer_group, message_id)` |
 | `idempotency_keys` | Відповіді на повторні HTTP-запити ([SRS-NFR-REL-07](srs.md#srs-nfr-rel-07)) | PK `(principal_id, idempotency_key)`; збіг ключа з іншим `request_hash` → HTTP 422 |
@@ -1295,7 +1297,7 @@ classDiagram
 
 ## 2.8. Інтеграційний аудит та висновок про готовність архітектури до реалізації
 
-Проведено перехресну звірку схем даних (2.7), контрактів API (2.5), сценаріїв прецедентів і алгоритмів (2.6). Під час першої звірки виявлено та усунено розбіжності IM-1–IM-5; під час специфікації прецедентів і топології маршрутів — IM-6–IM-9; під час реалізації (Розділ 3) — IM-10–IM-19.
+Проведено перехресну звірку схем даних (2.7), контрактів API (2.5), сценаріїв прецедентів і алгоритмів (2.6). Під час першої звірки виявлено та усунено розбіжності IM-1–IM-5; під час специфікації прецедентів і топології маршрутів — IM-6–IM-9; під час реалізації (Розділ 3) — IM-10–IM-20.
 
 | Код | Розбіжність | Артефакти | Виправлення |
 | --- | --- | --- | --- |
@@ -1318,3 +1320,4 @@ classDiagram
 | IM-17 | Campaign Service споживає події Saga (`InvestmentFailed` повертає суму в залишок кампанії), але Campaign DB не мала таблиці `processed_messages`: повторна доставка події двічі повертала б суму. Крім того, контракт не містить операцій створення кампанії і зміни її стану (SRS-FUN-01, SRS-FUN-02), які потрібні вебінтерфейсу (M6.1) | БД ↔ SRS-NFR-REL-02; API ↔ SRS-FUN-01, SRS-FUN-02 | Під час реалізації віхи M5.2 таблицю `processed_messages` додано до Campaign DB. Створення кампанії і переходи стану реалізовано в прикладному сервісі з аудиторським журналом; REST-операції для них потребують доповнення `openapi.yaml` і погодження (відкрите питання до віхи M6.1) |
 | IM-18 | UC-01 і алгоритм 2.6.5 проводили інвестицію лише грошима (`ESCROW +a`, `CLEARING −a`), але не зараховували інвестору частки; без рахунку `SHARES` інвестор не може продати частки на вторинному ринку (UC-02, SRS-FUN-14) | UC-01 ↔ 2.6.5 ↔ UC-02 ↔ БД | Під час реалізації віхи M5.3 проводка інвестиції доповнена випуском часток: `SHARES` інвестора `+n`, кліринговий рахунок у частках кампанії `−n` (IM-16), де `n = a / share_price`; усі чотири проводки входять в одну операцію `INVESTMENT` |
 | IM-19 | Проєкт не визначав, де зберігаються дані, потрібні Saga після перезапуску (інвестор, кількість часток, адреса оплати, час наступної спроби), і як позначається «ручна перевірка» за розбіжності суми вебхука (2.4.5): у `saga_status` такого стану немає | 2.4.5 ↔ 2.6.5 ↔ БД | Під час реалізації віхи M5.3 ці дані записуються в `saga_instances.payload`; ручна перевірка позначається кроком `current_step = 'MANUAL_REVIEW'` без зміни `status`, і планувальник дедлайнів таку Saga пропускає |
+| IM-20 | Звільнення залишку резерву за викликом `DELETE` від рушія не впорядковане з розрахунком угод: якщо `DELETE` надходить раніше, ніж Ledger розрахує угоди заявки, для розрахунку не залишається резерву. Подія `TradeExecuted` не містила лімітної ціни покупця, тому повернення різниці ціни для кожної угоди (UC-02, крок 7) було неможливим; схема `reservations` не зберігала використану частину резерву | UC-02 ↔ API-INT-02 ↔ БД | Під час реалізації віхи M5.4 Ledger звільняє залишок резерву за подіями `OrderCancelled` і `OrderRejected` з `matching.events` у порядку журналу рушія; у `TradeExecuted` додано `buyPriceMinor`, у `reservations` — стовпець `consumed` ([ADR-003](adr/0003-reservation-release-from-event-stream.md)) |
