@@ -31,7 +31,7 @@
 - **Записка:** `3_implementation.md` → 3.1 «Структура проєкту та середовище розробки» (модулі, збірка, CI).
 - **Показати керівнику:** структуру модулів, зелений CI у PR.
 
-### [ ] M4.2. Ядро рушія: книга заявок і Price-Time Priority
+### [x] M4.2. Ядро рушія: книга заявок і Price-Time Priority
 
 - `matching-core` (без Spring): `Side`, `OrderType`, `OrderStatus`, `Order`, `OrderBook` (`TreeMap<Long, ArrayDeque<Order>>` для bid за спаданням і ask за зростанням, `HashMap<UUID, Order>` для скасування), `MatchingEngine`, команди `PlaceOrder` / `CancelOrder`, події `OrderAccepted`, `TradeExecuted`, `OrderCancelled`, `OrderRejected`.
 - Строго за алгоритмом 2.6.4: лімітні та ринкові заявки, часткове виконання, ціна угоди — ціна заявки з книги, self-trade prevention, порожня книга, ринкова заявка без ліквідності, доведення скінченності циклу.

@@ -42,3 +42,6 @@ node_modules/
 .DS_Store
 
 HELP.md
+
+### jqwik ###
+.jqwik-database
