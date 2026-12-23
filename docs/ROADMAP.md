@@ -94,7 +94,7 @@
 - **SRS:** FUN-10, FUN-14, REL-01, REL-02, REL-07, DATA-01, DATA-02.
 - **Записка:** 3.4 «Реалізація сервісу обліку коштів та ескроу».
 
-### [ ] M5.2. Campaign Service
+### [x] M5.2. Campaign Service
 
 - Flyway за 2.7.1 (зокрема `investments.payment_url`), скінченний автомат кампанії з журналом `campaign_transitions` (недопустимий перехід → 409).
 - Redis: `reserve.lua` (`EVALSHA`), `reservation:{id}` з TTL 900 с, відновлення `remaining` з бази під час старту, процес звірки.
