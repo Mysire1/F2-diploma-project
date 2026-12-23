@@ -84,7 +84,7 @@
 
 ## Етап 5. Базові мікросервіси та механізми узгодженості
 
-### [ ] M5.1. Ledger & Escrow Service: реєстр і резервування
+### [x] M5.1. Ledger & Escrow Service: реєстр і резервування
 
 - Flyway-міграції Ledger DB строго за 2.7.2: `accounts`, `journal_entries`, `postings` (відкладений тригер Σ = 0), `escrow_tranches`, `reservations`, `saga_instances`, `processed_messages`, `idempotency_keys`, `ledger_outbox`, індекси з 2.7.5; відкликання `UPDATE/DELETE` на журнальних таблицях для ролі застосунку.
 - Компоненти й шари за 2.3 (`JwtAuthenticationFilter`, `AuthorizationGuard`, `IdempotencyGuard`, `LedgerDomain`, порти й адаптери) + ArchUnit-правило «вхідний рівень не звертається до репозиторіїв».
