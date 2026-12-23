@@ -1,8 +1,10 @@
 package chnu.edu.system;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.net.InetSocketAddress;
 import java.net.ServerSocket;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -34,9 +36,12 @@ final class Platform {
     final GenericContainer<?> redis = new GenericContainer<>("redis:7.4.12-alpine").withExposedPorts(6379);
     final PostgreSQLContainer<?> ledgerDb = database("ledger");
     final PostgreSQLContainer<?> campaignDb = database("campaign");
+    final PostgreSQLContainer<?> matchingDb = database("matching");
     final ServiceProcess psp;
     final ServiceProcess ledger;
     final ServiceProcess campaign;
+    final ServiceProcess matching;
+    private final HttpServer tokenServer;
     private final KeyPair keys = rsaKeys();
     private final ObjectMapper json = new ObjectMapper();
 
@@ -45,10 +50,13 @@ final class Platform {
         redis.start();
         ledgerDb.start();
         campaignDb.start();
+        matchingDb.start();
         Path publicKey = writePublicKey();
+        tokenServer = tokenServer();
         int pspPort = freePort();
         int ledgerPort = freePort();
         int campaignPort = freePort();
+        int matchingPort = freePort();
         psp = new ServiceProcess("psp-stub", pspPort, List.of(
                 "--psp.public-url=http://localhost:" + pspPort,
                 "--psp.api-key=" + PSP_API_KEY,
@@ -84,14 +92,47 @@ final class Platform {
                 "--campaign.security.issuer=" + ISSUER,
                 "--campaign.security.public-key-location=" + publicKey.toUri(),
                 "--campaign.outbox.poll-interval=100ms"));
+        matching = new ServiceProcess("matching-engine", matchingPort, List.of(
+                "--spring.datasource.url=" + matchingDb.getJdbcUrl(),
+                "--spring.datasource.username=" + matchingDb.getUsername(),
+                "--spring.datasource.password=" + matchingDb.getPassword(),
+                "--spring.kafka.bootstrap-servers=" + kafka.getBootstrapServers(),
+                "--spring.security.oauth2.client.provider.keycloak.token-uri=http://localhost:"
+                        + tokenServer.getAddress().getPort() + "/token",
+                "--matching.security.issuer=" + ISSUER,
+                "--matching.security.public-key-location=" + publicKey.toUri(),
+                "--matching.ledger.base-url=" + ledger.url()));
         psp.start();
         ledger.start();
         campaign.start();
+        matching.start();
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+            matching.kill();
             campaign.kill();
             ledger.kill();
             psp.kill();
+            tokenServer.stop(0);
         }));
+    }
+
+    private HttpServer tokenServer() {
+        try {
+            HttpServer server = HttpServer.create(new InetSocketAddress("localhost", 0), 0);
+            server.createContext("/token", exchange -> {
+                exchange.getRequestBody().readAllBytes();
+                byte[] body = json.writeValueAsBytes(Map.of("access_token",
+                        token(UUID.nameUUIDFromBytes("matching-engine".getBytes(StandardCharsets.UTF_8)), "service",
+                                "ledger-service"), "token_type", "Bearer", "expires_in", 300));
+                exchange.getResponseHeaders().set("Content-Type", "application/json");
+                exchange.sendResponseHeaders(200, body.length);
+                exchange.getResponseBody().write(body);
+                exchange.close();
+            });
+            server.start();
+            return server;
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     String token(UUID subject, String role, String audience) {

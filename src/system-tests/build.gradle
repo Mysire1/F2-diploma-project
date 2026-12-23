@@ -8,7 +8,7 @@ dependencies {
     testRuntimeOnly libs.postgresql
 }
 
-def services = [':ledger-service', ':campaign-service', ':psp-stub']
+def services = [':ledger-service', ':campaign-service', ':psp-stub', ':matching-engine']
 
 tasks.named('test') {
     services.each { dependsOn "${it}:bootJar" }
