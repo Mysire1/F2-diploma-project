@@ -19,15 +19,6 @@ import java.util.OptionalLong;
 import java.util.TreeMap;
 import java.util.UUID;
 
-/**
- * Книга заявок одного інструмента: алгоритм 2.6.4 з Self-Trade Prevention у режимі скасування
- * залишку вхідної заявки (IM-10).
- *
- * <p>Рівні цін зберігаються у {@link TreeMap} (bid — за спаданням, ask — за зростанням), заявки рівня —
- * у черзі FIFO {@link ArrayDeque}, активні заявки — в індексі {@link HashMap} для скасування за
- * {@code orderId}. Книгу змінює один потік (Single Writer, SRS-NFR-SCAL-02), тому синхронізація не
- * потрібна. Публічні методи лише читають стан; зміни виконуються через {@link MatchingEngine}.
- */
 public final class OrderBook {
 
     private enum Stop { FILLED, NO_CROSS, BOOK_EXHAUSTED, SELF_TRADE }
@@ -47,7 +38,6 @@ public final class OrderBook {
         return instrumentId;
     }
 
-    /** Порядковий номер останньої прийнятої заявки або угоди (поле {@code last_sequence} знімка). */
     public long lastSequence() {
         return lastSequence;
     }
@@ -64,7 +54,6 @@ public final class OrderBook {
         return active.containsKey(orderId);
     }
 
-    /** Сумарний невиконаний обсяг на рівні ціни. */
     public long volumeAt(Side side, long priceMinor) {
         ArrayDeque<Order> level = levels(side).get(priceMinor);
         long volume = 0;
@@ -76,13 +65,11 @@ public final class OrderBook {
         return volume;
     }
 
-    /** Заявки рівня ціни в порядку пріоритету часу (FIFO). */
     public List<RestingOrder> ordersAt(Side side, long priceMinor) {
         ArrayDeque<Order> level = levels(side).get(priceMinor);
         return level == null ? List.of() : level.stream().map(Order::view).toList();
     }
 
-    /** Усі активні заявки: спершу bid, потім ask, кожна сторона — у порядку Price-Time Priority. */
     public List<RestingOrder> restingOrders() {
         List<RestingOrder> orders = new ArrayList<>(active.size());
         for (NavigableMap<Long, ArrayDeque<Order>> side : List.of(bids, asks)) {
@@ -141,7 +128,6 @@ public final class OrderBook {
         return new MatchResult(order.orderId(), OrderStatus.CANCELLED, order.filled(), 0, List.of(event));
     }
 
-    /** Крок 3 алгоритму 2.6.4; повертає причину зупинки зведення. */
     private Stop match(Order incoming, List<EngineEvent> events) {
         NavigableMap<Long, ArrayDeque<Order>> opposite = levels(incoming.side().opposite());
         while (incoming.remaining() > 0 && !opposite.isEmpty()) {
