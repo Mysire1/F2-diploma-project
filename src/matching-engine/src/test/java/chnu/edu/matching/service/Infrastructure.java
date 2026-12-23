@@ -3,7 +3,6 @@ package chnu.edu.matching.service;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.kafka.KafkaContainer;
 
-/** Спільні контейнери інтеграційних тестів; образи збігаються з {@code deploy/docker-compose.yml}. */
 final class Infrastructure {
 
     static final KafkaContainer KAFKA = new KafkaContainer("apache/kafka:4.4.0");

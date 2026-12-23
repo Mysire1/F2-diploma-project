@@ -17,11 +17,6 @@ import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.kafka.listener.ConsumerSeekAware;
 import org.springframework.stereotype.Component;
 
-/**
- * Вхідний адаптер журналу команд {@code orders.commands}. Один потік споживача обробляє всі розділи,
- * призначені екземпляру (Single Writer). Під час призначення розділу стан відновлюється зі знімка, а
- * споживач переводиться на offset після знімка. Повідомлення з некоректною схемою переносяться в DLQ (2.4.4).
- */
 @Component
 public class OrderCommandListener implements ConsumerSeekAware {
 

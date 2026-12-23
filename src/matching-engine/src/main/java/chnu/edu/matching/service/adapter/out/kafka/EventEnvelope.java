@@ -6,10 +6,6 @@ import chnu.edu.matching.event.EngineEvent;
 import java.time.Instant;
 import java.util.UUID;
 
-/**
- * Повідомлення топіка {@code matching.events}: службові поля доменної події та подія рушія.
- * {@code eventId} — ключ Idempotent Consumer у споживачів (SRS-NFR-REL-02).
- */
 public record EventEnvelope(
         UUID eventId,
         Instant occurredAt,

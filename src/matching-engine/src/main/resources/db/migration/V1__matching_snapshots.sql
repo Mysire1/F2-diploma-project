@@ -1,6 +1,3 @@
--- Matching Snapshot DB (2.7.3) with the IM-11 additions:
--- journal_topic, journal_partition, snapshot_orders.quantity and snapshot_known_orders.
-
 CREATE TYPE side AS ENUM ('BUY', 'SELL');
 
 CREATE TABLE order_book_snapshots (

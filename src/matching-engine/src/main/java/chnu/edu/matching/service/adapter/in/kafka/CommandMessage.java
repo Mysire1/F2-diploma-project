@@ -8,10 +8,6 @@ import chnu.edu.matching.command.PlaceOrder;
 import java.time.Instant;
 import java.util.UUID;
 
-/**
- * Формат повідомлення топіка {@code orders.commands} (JSON, ключ — {@code instrumentId}).
- * Для {@code CANCEL} поля заявки відсутні.
- */
 public record CommandMessage(
         int schemaVersion,
         Type type,
@@ -36,7 +32,6 @@ public record CommandMessage(
         };
     }
 
-    /** Перетворює повідомлення на команду ядра; кидає {@link IllegalArgumentException} для некоректної схеми. */
     public EngineCommand toCommand() {
         if (schemaVersion != SCHEMA_VERSION) {
             throw new IllegalArgumentException("Unsupported command schemaVersion " + schemaVersion);

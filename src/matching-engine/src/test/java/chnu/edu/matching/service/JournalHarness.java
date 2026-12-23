@@ -39,7 +39,6 @@ import org.apache.kafka.common.serialization.StringSerializer;
 import org.springframework.boot.builder.SpringApplicationBuilder;
 import org.springframework.context.ConfigurableApplicationContext;
 
-/** Допоміжні операції інтеграційних тестів журналу: запуск сервісу, запис команд, очікування обробки. */
 final class JournalHarness implements AutoCloseable {
 
     static final ObjectMapper JSON = JsonMapper.builder().findAndAddModules()
@@ -89,10 +88,6 @@ final class JournalHarness implements AutoCloseable {
         return context;
     }
 
-    /**
-     * Чекає, доки всі розділи щойно створеного топіка отримають лідера. Без цього ідемпотентний продюсер
-     * може отримати NOT_LEADER_OR_FOLLOWER і зависнути до delivery.timeout (спостерігалося на CI).
-     */
     private void awaitLeaders(String topic, Duration timeout) {
         await(timeout, () -> {
             try {
@@ -116,7 +111,6 @@ final class JournalHarness implements AutoCloseable {
         sendRaw(instrumentId.toString(), json(CommandMessage.of(command)));
     }
 
-    /** Асинхронний запис пакета команд з очікуванням підтвердження всіх записів. */
     void sendAll(List<Map.Entry<UUID, EngineCommand>> commands) {
         List<Future<?>> sent = new ArrayList<>(commands.size());
         commands.forEach(c -> sent.add(producer.send(new ProducerRecord<>(commandsTopic, c.getKey().toString(),
@@ -149,7 +143,6 @@ final class JournalHarness implements AutoCloseable {
         }
     }
 
-    /** Чекає, доки сервіс зафіксує offset усіх записаних команд. */
     void awaitCommitted(Duration timeout) {
         await(timeout, () -> {
             Map<TopicPartition, Long> end = endOffsets(commandsTopic);
@@ -159,7 +152,6 @@ final class JournalHarness implements AutoCloseable {
         });
     }
 
-    /** Читає всі зафіксовані повідомлення топіка (isolation.level = read_committed). */
     List<String> readCommitted(String topic) {
         Properties props = new Properties();
         props.put(ConsumerConfig.BOOTSTRAP_SERVERS_CONFIG, Infrastructure.KAFKA.getBootstrapServers());
@@ -200,7 +192,6 @@ final class JournalHarness implements AutoCloseable {
         }
     }
 
-    /** Детермінований потік команд: лімітні й ринкові заявки трьох власників і скасування. */
     static List<Map.Entry<UUID, EngineCommand>> commands(long seed, int count, List<UUID> instruments,
                                                          Instant submittedAt, long idOffset) {
         Random random = new Random(seed);

@@ -39,7 +39,6 @@ public class MatchingConfiguration {
                 properties.snapshot().interval(), properties.deduplicationWindow());
     }
 
-    /** Журнал команд зберігається без обмеження строку: відновлення дочитує його від знімка (ADR-002). */
     @Bean
     NewTopic ordersCommandsTopic(MatchingProperties properties) {
         return TopicBuilder.name(properties.topics().commands())

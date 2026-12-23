@@ -16,11 +16,6 @@ import org.springframework.kafka.listener.ContainerProperties;
 import org.springframework.kafka.listener.MessageListenerContainer;
 import org.springframework.stereotype.Component;
 
-/**
- * Після відкату транзакції Kafka книги в пам'яті випереджають зафіксовану позицію журналу. Обробник
- * відновлює кожен задіяний розділ зі знімка й дочитує журнал до зафіксованої позиції, після чого
- * невідправлені події публікуються повторно в новій транзакції.
- */
 @Component
 public class RecoveringAfterRollbackProcessor implements AfterRollbackProcessor<Object, Object> {
 

@@ -20,15 +20,6 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
-/**
- * Прикладний сервіс рушія: застосовує команди журналу до книг заявок, публікує події, робить знімки
- * й відновлює стан розділу після перезапуску (SRS-NFR-REL-04, SRS-NFR-SCAL-02).
- *
- * <p>Стан змінює лише потік споживача журналу (Single Writer); методи синхронізовано, щоб перевірки
- * готовності й запити стану з інших потоків бачили узгоджені дані.
- * Команди з offset меншим за зафіксовану позицію споживача обробляються в режимі відтворення:
- * стан книги оновлюється, але події не публікуються повторно, бо вони вже є в топіку подій.
- */
 public final class CommandProcessor {
 
     private final MatchingEngine engine;
@@ -54,12 +45,6 @@ public final class CommandProcessor {
         this.deduplicationWindow = Objects.requireNonNull(deduplicationWindow, "deduplicationWindow");
     }
 
-    /**
-     * Відновлює книги розділу з найновішого придатного знімка.
-     *
-     * @param committedPosition зафіксована позиція споживача: команди до неї вже опубліковані
-     * @return offset, з якого треба читати журнал
-     */
     public synchronized long recover(int partition, long committedPosition) {
         release(partition);
         PartitionState state = new PartitionState(committedPosition, clock.instant());
@@ -75,7 +60,6 @@ public final class CommandProcessor {
         return state.lastOffset + 1;
     }
 
-    /** Вилучає книги розділу, переданого іншому екземпляру. */
     public synchronized void release(int partition) {
         PartitionState state = partitions.remove(partition);
         if (state != null) {
@@ -106,18 +90,15 @@ public final class CommandProcessor {
         }
     }
 
-    /** Позначає offset обробленим без зміни книг (наприклад, команду перенесено в DLQ). */
     public synchronized void skip(int partition, long offset) {
         PartitionState state = partitions.computeIfAbsent(partition, p -> new PartitionState(0, clock.instant()));
         state.lastOffset = Math.max(state.lastOffset, offset);
     }
 
-    /** {@code true}, якщо всі призначені розділи дочитано до зафіксованої позиції. */
     public synchronized boolean caughtUp() {
         return partitions.values().stream().allMatch(state -> state.lastOffset + 1 >= state.replayUntil);
     }
 
-    /** Готовність до обробки нових команд: розділи призначено, відтворення журналу завершено. */
     public synchronized boolean isReady() {
         return !partitions.isEmpty() && caughtUp();
     }

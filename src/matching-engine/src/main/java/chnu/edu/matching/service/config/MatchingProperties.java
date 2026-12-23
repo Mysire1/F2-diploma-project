@@ -7,7 +7,6 @@ import java.time.Duration;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.validation.annotation.Validated;
 
-/** Налаштування рушія ({@code matching.*} в {@code application.yml}). */
 @Validated
 @ConfigurationProperties(prefix = "matching")
 public record MatchingProperties(
@@ -23,7 +22,6 @@ public record MatchingProperties(
             @Min(1) short replicationFactor) {
     }
 
-    /** Знімок робиться кожні {@code everyCommands} команд розділу або раз на {@code interval}. */
     public record Snapshot(@Min(1) int everyCommands, @NotNull Duration interval, @Min(1) int keep) {
     }
 }

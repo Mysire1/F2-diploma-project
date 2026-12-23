@@ -5,14 +5,6 @@ import chnu.edu.matching.Side;
 import java.time.Instant;
 import java.util.UUID;
 
-/**
- * Подання заявки (вхід алгоритму 2.6.4): {@code o = (id, ownerId, side, type, p, q)}.
- *
- * @param priceMinor ціна однієї частки в копійках; для {@link OrderType#MARKET} не використовується
- * @param quantity кількість часток
- * @param submittedAt час запису команди в журнал; задає вікно дедуплікації {@code orderId} (IM-11).
- *                    Береться з команди, а не з годинника рушія, тому відтворення журналу детерміноване
- */
 public record PlaceOrder(
         UUID orderId,
         UUID ownerId,

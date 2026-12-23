@@ -25,14 +25,12 @@ import net.jqwik.api.Property;
 import net.jqwik.api.Provide;
 import net.jqwik.api.constraints.IntRange;
 
-/** Property-based перевірка інваріантів книги заявок на довільних послідовностях команд. */
 class OrderBookInvariantsTest {
 
     private static final UUID INSTRUMENT = UUID.fromString("0190a6f2-1111-7000-8000-000000000001");
     private static final Instant T0 = Instant.parse("2027-01-10T10:00:00Z");
     private static final List<UUID> OWNERS = List.of(new UUID(7, 1), new UUID(7, 2), new UUID(7, 3));
 
-    /** Дія генератора: подання заявки або скасування раніше поданої (за індексом). */
     record Action(boolean cancel, int ownerIndex, Side side, OrderType type, long priceMinor, long quantity,
                   int cancelIndex) {
     }
