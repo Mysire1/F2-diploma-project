@@ -46,6 +46,7 @@
 | ADR | Рішення | Статус | Пов'язані вимоги |
 | --- | --- | --- | --- |
 | [ADR-001](adr/0001-choice-of-technology.md) | Apache Kafka як брокер доменних подій і журнал команд рушія | Approved | [SRS-NFR-SCAL-02](srs.md#srs-nfr-scal-02), [SRS-NFR-REL-02](srs.md#srs-nfr-rel-02), [SRS-NFR-REL-04](srs.md#srs-nfr-rel-04) |
+| [ADR-002](adr/0002-matching-journal-exactly-once.md) | Транзакції Kafka (exactly-once) для журналу команд рушія, топік подій `matching.events`, знімки на рівні розділу | Approved | [SRS-NFR-REL-02](srs.md#srs-nfr-rel-02), [SRS-NFR-REL-04](srs.md#srs-nfr-rel-04), [SRS-NFR-SCAL-02](srs.md#srs-nfr-scal-02) |
 
 ## 2.2. Контекстне та контейнерне моделювання системи (C4 Model)
 
@@ -1159,6 +1160,7 @@ erDiagram
 ```mermaid
 erDiagram
   ORDER_BOOK_SNAPSHOTS ||--o{ SNAPSHOT_ORDERS : "містить"
+  ORDER_BOOK_SNAPSHOTS ||--o{ SNAPSHOT_KNOWN_ORDERS : "пам'ятає"
   DISTRIBUTIONS ||--|{ HOLDER_SNAPSHOTS : "фіксує реєстр"
   DISTRIBUTIONS ||--o{ PAYOUTS : "нараховує"
   HOLDER_SNAPSHOTS ||--|| PAYOUTS : "отримує"
@@ -1166,7 +1168,9 @@ erDiagram
   ORDER_BOOK_SNAPSHOTS {
     uuid id PK
     uuid instrument_id "логічне посилання на кампанію"
-    bigint journal_offset "offset топіка orders.commands"
+    varchar journal_topic "249, топік журналу команд"
+    int journal_partition "розділ топіка orders.commands"
+    bigint journal_offset "offset розділу orders.commands"
     bigint last_sequence "лічильник часу Price-Time Priority"
     timestamptz created_at
   }
@@ -1176,8 +1180,15 @@ erDiagram
     uuid owner_id "для Self-Trade Prevention"
     side side "BUY, SELL"
     bigint price_minor "копійки"
-    bigint remaining_quantity "більше 0"
+    bigint quantity "початкова кількість"
+    bigint remaining_quantity "більше 0, не більше quantity"
     bigint sequence "позиція в черзі рівня"
+  }
+  SNAPSHOT_KNOWN_ORDERS {
+    uuid snapshot_id PK, FK
+    uuid order_id PK
+    uuid owner_id "для відповіді 404 на чуже скасування"
+    timestamptz submitted_at "вікно дедуплікації 24 год"
   }
   DISTRIBUTIONS {
     uuid id PK
@@ -1205,7 +1216,7 @@ erDiagram
   }
 ```
 
-- `order_book_snapshots`, `snapshot_orders` — знімок книги заявок з offset журналу команд; відновлення: завантаження знімка і дочитування топіка `orders.commands` з `journal_offset + 1` ([SRS-NFR-REL-04](srs.md#srs-nfr-rel-04)).
+- `order_book_snapshots`, `snapshot_orders`, `snapshot_known_orders` — узгоджений знімок усіх книг одного розділу журналу команд з offset останньої застосованої команди; відновлення: вибір найновішого знімка розділу з `journal_offset` меншим за зафіксовану позицію споживача, завантаження книг і дочитування розділу `orders.commands` з `journal_offset + 1` ([SRS-NFR-REL-04](srs.md#srs-nfr-rel-04)); `snapshot_known_orders` зберігає ідентифікатори заявок за останні 24 год для відхилення повторних заявок після перезапуску ([ADR-002](adr/0002-matching-journal-exactly-once.md)).
 - `distributions`, `holder_snapshots`, `payouts` — реєстр власників на дату та виплати ([SRS-FUN-17](srs.md#srs-fun-17), [SRS-FUN-18](srs.md#srs-fun-18)); `CHECK`: сума `payouts.amount_minor` по `distribution_id` дорівнює `distributions.total_amount_minor` перевіряється перед переходом у `COMPLETED`.
 
 ### 2.7.4. Структура ключів Redis
@@ -1258,7 +1269,7 @@ classDiagram
 
 ## 2.8. Інтеграційний аудит та висновок про готовність архітектури до реалізації
 
-Проведено перехресну звірку схем даних (2.7), контрактів API (2.5), сценаріїв прецедентів і алгоритмів (2.6). Під час першої звірки виявлено та усунено розбіжності IM-1–IM-5; під час специфікації прецедентів і топології маршрутів — IM-6–IM-9; під час реалізації (Розділ 3) — IM-10.
+Проведено перехресну звірку схем даних (2.7), контрактів API (2.5), сценаріїв прецедентів і алгоритмів (2.6). Під час першої звірки виявлено та усунено розбіжності IM-1–IM-5; під час специфікації прецедентів і топології маршрутів — IM-6–IM-9; під час реалізації (Розділ 3) — IM-10–IM-11.
 
 | Код | Розбіжність | Артефакти | Виправлення |
 | --- | --- | --- | --- |
@@ -1272,6 +1283,7 @@ classDiagram
 | IM-8 | Сценарій UC-01 вимагав переходу інвестора на сторінку оплати, але ні API, ні схема даних не містили адреси оплати | UC ↔ API ↔ БД | Додано `Investment.paymentUrl` в API і `investments.payment_url` у Campaign DB |
 | IM-9 | При надходженні оплати після строку `τ` алгоритм 2.6.5 компенсував резерв, а списані кошти залишалися в провайдера | UC ↔ алгоритм ↔ БД | Додано запит статусу платежу на дедлайні, автоматичне повернення коштів (крок 10) і статус `REFUNDED` у `saga_status` |
 | IM-10 | Self-Trade Prevention в алгоритмі 2.6.4 пропускала заявку того самого власника і ставила залишок вхідної заявки в книгу, через що книга могла стати схрещеною (`best_bid ≥ best_ask`) між заявками одного власника; це суперечило інваріанту рушія і стакану API-WS-01 | алгоритм ↔ інваріанти рушія | Під час реалізації рушія (віха M4.2) змінено режим Self-Trade Prevention: зведення припиняється, а залишок вхідної заявки скасовується (`stp := true`, крок 5); додано причину скасування `SELF_TRADE_PREVENTION` |
+| IM-11 | Знімок книги (2.7.3) містив лише активні заявки й offset без розділу та топіка журналу: після перезапуску губилися ідентифікатори виконаних заявок (повтор з тим самим `Idempotency-Key` приймався як нова заявка), початкова кількість заявки (результат скасування після відновлення відрізнявся) і не було відомо, з якого розділу дочитувати журнал; знімки різних журналів в одній базі могли бути відновлені помилково | БД ↔ алгоритм ↔ UC-02 (EF-02D) | Під час реалізації віхи M4.3 додано `journal_topic`, `journal_partition`, `snapshot_orders.quantity` і таблицю `snapshot_known_orders` з вікном 24 год; знімок робиться для всіх книг розділу одночасно ([ADR-002](adr/0002-matching-journal-exactly-once.md)) |
 
 ### Production Readiness Report
 

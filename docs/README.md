@@ -24,6 +24,7 @@
 | [api/openapi.yaml](api/openapi.yaml) | Контракти API у форматі OpenAPI 3.0.3: інвестиції (з пагінацією), етапи, заявки, вебхуки платежів, внутрішнє резервування |
 | [png/use_case_diagram.png](png/use_case_diagram.png) | Діаграма прецедентів (StarUML) |
 | [adr/0001-choice-of-technology.md](adr/0001-choice-of-technology.md) | ADR-001: Apache Kafka як брокер доменних подій і журнал команд рушія (Approved) |
+| [adr/0002-matching-journal-exactly-once.md](adr/0002-matching-journal-exactly-once.md) | ADR-002: транзакції Kafka (exactly-once) для журналу команд рушія, знімки на рівні розділу (Approved) |
 | [ROADMAP.md](ROADMAP.md) | План реалізації етапів 4–9: віхи M4.1–M9.3 з критеріями готовності |
 | [WRITING_GUIDE.md](WRITING_GUIDE.md) | Правила тексту пояснювальної записки |
 
