@@ -8,10 +8,12 @@ import chnu.edu.matching.event.OrderAccepted;
 import chnu.edu.matching.event.OrderCancelled;
 import chnu.edu.matching.event.OrderRejected;
 import chnu.edu.matching.event.TradeExecuted;
+import java.time.Instant;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.NavigableMap;
@@ -36,7 +38,7 @@ public final class OrderBook {
     private final NavigableMap<Long, ArrayDeque<Order>> bids = new TreeMap<>(Comparator.reverseOrder());
     private final NavigableMap<Long, ArrayDeque<Order>> asks = new TreeMap<>();
     private final Map<UUID, Order> active = new HashMap<>();
-    private final Map<UUID, UUID> ownersOfKnownOrders = new HashMap<>();
+    private final Map<UUID, KnownOrder> knownOrders = new LinkedHashMap<>();
     private long lastSequence;
 
     OrderBook(UUID instrumentId) {
@@ -91,12 +93,46 @@ public final class OrderBook {
         return orders;
     }
 
+    /** Знімок стану книги для Matching Snapshot DB (2.7.3). */
+    public BookSnapshot snapshot() {
+        return new BookSnapshot(instrumentId, lastSequence, restingOrders(), List.copyOf(knownOrders.values()));
+    }
+
+    /** Відновлює книгу зі знімка; заявки стають у черги рівнів у порядку {@code sequence}. */
+    static OrderBook restore(BookSnapshot snapshot) {
+        OrderBook book = new OrderBook(snapshot.instrumentId());
+        book.lastSequence = snapshot.lastSequence();
+        snapshot.knownOrders().forEach(known -> book.knownOrders.put(known.orderId(), known));
+        snapshot.orders().stream()
+                .sorted(Comparator.comparingLong(RestingOrder::sequence))
+                .forEach(resting -> {
+                    KnownOrder known = book.knownOrders.get(resting.orderId());
+                    if (known == null || !known.ownerId().equals(resting.ownerId())
+                            || resting.sequence() > snapshot.lastSequence() || resting.remainingQuantity() <= 0
+                            || resting.remainingQuantity() > resting.quantity()) {
+                        throw new IllegalArgumentException("Inconsistent snapshot order " + resting.orderId());
+                    }
+                    book.rest(new Order(resting));
+                });
+        return book;
+    }
+
+    /**
+     * Забуває неактивні заявки, подані раніше за {@code cutoff}: вікно дедуплікації {@code orderId}
+     * дорівнює строку зберігання {@code Idempotency-Key} (24 год, SRS-NFR-REL-07).
+     */
+    int forgetInactiveOrdersSubmittedBefore(Instant cutoff) {
+        int before = knownOrders.size();
+        knownOrders.values().removeIf(known -> known.submittedAt().isBefore(cutoff) && !active.containsKey(known.orderId()));
+        return before - knownOrders.size();
+    }
+
     MatchResult place(PlaceOrder command) {
         OrderRejected.Reason invalid = validate(command);
         if (invalid != null) {
             return rejected(command.orderId(), command.ownerId(), invalid);
         }
-        ownersOfKnownOrders.put(command.orderId(), command.ownerId());
+        knownOrders.put(command.orderId(), new KnownOrder(command.orderId(), command.ownerId(), command.submittedAt()));
         Order order = new Order(command, ++lastSequence);
         List<EngineEvent> events = new ArrayList<>();
         events.add(new OrderAccepted(instrumentId, order.orderId(), order.ownerId(), order.side(),
@@ -123,7 +159,8 @@ public final class OrderBook {
         if (command.orderId() == null || command.ownerId() == null) {
             return rejected(command.orderId(), command.ownerId(), OrderRejected.Reason.INVALID_ORDER);
         }
-        if (!command.ownerId().equals(ownersOfKnownOrders.get(command.orderId()))) {
+        KnownOrder known = knownOrders.get(command.orderId());
+        if (known == null || !command.ownerId().equals(known.ownerId())) {
             return rejected(command.orderId(), command.ownerId(), OrderRejected.Reason.ORDER_NOT_FOUND);
         }
         Order order = active.remove(command.orderId());
@@ -174,7 +211,7 @@ public final class OrderBook {
 
     private OrderRejected.Reason validate(PlaceOrder command) {
         if (command.orderId() == null || command.ownerId() == null
-                || command.side() == null || command.type() == null) {
+                || command.side() == null || command.type() == null || command.submittedAt() == null) {
             return OrderRejected.Reason.INVALID_ORDER;
         }
         if (command.quantity() <= 0) {
@@ -183,7 +220,7 @@ public final class OrderBook {
         if (command.type() == OrderType.LIMIT && command.priceMinor() <= 0) {
             return OrderRejected.Reason.INVALID_PRICE;
         }
-        if (ownersOfKnownOrders.containsKey(command.orderId())) {
+        if (knownOrders.containsKey(command.orderId())) {
             return OrderRejected.Reason.DUPLICATE_ORDER_ID;
         }
         return null;

@@ -12,6 +12,7 @@ import chnu.edu.matching.event.OrderAccepted;
 import chnu.edu.matching.event.OrderCancelled;
 import chnu.edu.matching.event.OrderRejected;
 import chnu.edu.matching.event.TradeExecuted;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -23,6 +24,7 @@ import org.junit.jupiter.api.Test;
 class MatchingEngineTest {
 
     private static final UUID INSTRUMENT = UUID.fromString("0190a6f2-1111-7000-8000-000000000001");
+    private static final Instant T0 = Instant.parse("2027-01-10T10:00:00Z");
     private static final UUID ALICE = UUID.fromString("0190a6f2-aaaa-7000-8000-000000000001");
     private static final UUID BOB = UUID.fromString("0190a6f2-bbbb-7000-8000-000000000002");
     private static final UUID CAROL = UUID.fromString("0190a6f2-cccc-7000-8000-000000000003");
@@ -41,11 +43,11 @@ class MatchingEngineTest {
     }
 
     private MatchResult limit(UUID owner, Side side, long price, long qty) {
-        return engine.handle(INSTRUMENT, PlaceOrder.limit(newId(), owner, side, price, qty));
+        return engine.handle(INSTRUMENT, PlaceOrder.limit(newId(), owner, side, price, qty, T0));
     }
 
     private MatchResult market(UUID owner, Side side, long qty) {
-        return engine.handle(INSTRUMENT, PlaceOrder.market(newId(), owner, side, qty));
+        return engine.handle(INSTRUMENT, PlaceOrder.market(newId(), owner, side, qty, T0));
     }
 
     private OrderBook book() {
@@ -368,9 +370,9 @@ class MatchingEngineTest {
         @DisplayName("SRS-FUN-15: duplicate orderId is rejected without changing the book")
         void duplicateOrderIdRejected() {
             UUID orderId = newId();
-            engine.handle(INSTRUMENT, PlaceOrder.limit(orderId, ALICE, Side.BUY, 50_000, 1));
+            engine.handle(INSTRUMENT, PlaceOrder.limit(orderId, ALICE, Side.BUY, 50_000, 1, T0));
 
-            MatchResult result = engine.handle(INSTRUMENT, PlaceOrder.limit(orderId, ALICE, Side.BUY, 50_000, 1));
+            MatchResult result = engine.handle(INSTRUMENT, PlaceOrder.limit(orderId, ALICE, Side.BUY, 50_000, 1, T0));
 
             assertThat(last(result, OrderRejected.class).reason())
                     .isEqualTo(OrderRejected.Reason.DUPLICATE_ORDER_ID);
@@ -379,7 +381,7 @@ class MatchingEngineTest {
 
         @Test
         void nullArgumentsAreProgrammingErrors() {
-            PlaceOrder command = PlaceOrder.market(newId(), ALICE, Side.BUY, 1);
+            PlaceOrder command = PlaceOrder.market(newId(), ALICE, Side.BUY, 1, T0);
 
             assertThatThrownBy(() -> engine.handle(null, command)).isInstanceOf(NullPointerException.class);
             assertThatThrownBy(() -> engine.handle(INSTRUMENT, null)).isInstanceOf(NullPointerException.class);
@@ -394,11 +396,11 @@ class MatchingEngineTest {
         @DisplayName("SRS-NFR-REL-04: same command sequence produces same results, events and trade ids")
         void replayProducesSameEvents() {
             List<EngineCommand> commands = List.of(
-                    PlaceOrder.limit(new UUID(1, 1), ALICE, Side.SELL, 50_000, 5),
-                    PlaceOrder.limit(new UUID(1, 2), BOB, Side.SELL, 50_100, 5),
-                    PlaceOrder.limit(new UUID(1, 3), CAROL, Side.BUY, 50_100, 7),
+                    PlaceOrder.limit(new UUID(1, 1), ALICE, Side.SELL, 50_000, 5, T0),
+                    PlaceOrder.limit(new UUID(1, 2), BOB, Side.SELL, 50_100, 5, T0),
+                    PlaceOrder.limit(new UUID(1, 3), CAROL, Side.BUY, 50_100, 7, T0),
                     new CancelOrder(new UUID(1, 2), BOB),
-                    PlaceOrder.market(new UUID(1, 4), ALICE, Side.BUY, 3));
+                    PlaceOrder.market(new UUID(1, 4), ALICE, Side.BUY, 3, T0));
 
             assertThat(run(commands)).isEqualTo(run(commands));
         }
@@ -439,7 +441,7 @@ class MatchingEngineTest {
     @Test
     @DisplayName("Order.fill rejects quantities outside [1..remaining]")
     void fillRejectsInvalidQuantity() {
-        Order order = new Order(PlaceOrder.limit(newId(), ALICE, Side.BUY, 50_000, 5), 1);
+        Order order = new Order(PlaceOrder.limit(newId(), ALICE, Side.BUY, 50_000, 5, T0), 1);
 
         assertThatThrownBy(() -> order.fill(0)).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> order.fill(6)).isInstanceOf(IllegalArgumentException.class);

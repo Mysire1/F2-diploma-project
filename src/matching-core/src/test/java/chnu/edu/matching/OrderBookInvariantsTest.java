@@ -9,6 +9,7 @@ import chnu.edu.matching.event.EngineEvent;
 import chnu.edu.matching.event.OrderAccepted;
 import chnu.edu.matching.event.OrderCancelled;
 import chnu.edu.matching.event.TradeExecuted;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -22,11 +23,13 @@ import net.jqwik.api.ForAll;
 import net.jqwik.api.Label;
 import net.jqwik.api.Property;
 import net.jqwik.api.Provide;
+import net.jqwik.api.constraints.IntRange;
 
 /** Property-based перевірка інваріантів книги заявок на довільних послідовностях команд. */
 class OrderBookInvariantsTest {
 
     private static final UUID INSTRUMENT = UUID.fromString("0190a6f2-1111-7000-8000-000000000001");
+    private static final Instant T0 = Instant.parse("2027-01-10T10:00:00Z");
     private static final List<UUID> OWNERS = List.of(new UUID(7, 1), new UUID(7, 2), new UUID(7, 3));
 
     /** Дія генератора: подання заявки або скасування раніше поданої (за індексом). */
@@ -125,14 +128,45 @@ class OrderBookInvariantsTest {
         }
     }
 
+    @Property(tries = 200)
+    @Label("SRS-NFR-REL-04: snapshot at any point + replay of the rest equals uninterrupted processing")
+    void snapshotAndReplayIsEquivalent(@ForAll("actions") List<Action> actions,
+                                       @ForAll @IntRange(min = 0, max = 200) int cut) {
+        List<UUID> placed = new ArrayList<>();
+        List<EngineCommand> commands = actions.stream().map(a -> toCommand(a, placed)).toList();
+        int split = Math.min(cut, commands.size());
+
+        MatchingEngine uninterrupted = new MatchingEngine();
+        MatchingEngine beforeCrash = new MatchingEngine();
+        List<MatchResult> expected = new ArrayList<>();
+        for (int i = 0; i < commands.size(); i++) {
+            MatchResult result = uninterrupted.handle(INSTRUMENT, commands.get(i));
+            if (i < split) {
+                beforeCrash.handle(INSTRUMENT, commands.get(i));
+            } else {
+                expected.add(result);
+            }
+        }
+
+        MatchingEngine recovered = new MatchingEngine();
+        beforeCrash.snapshot(INSTRUMENT).ifPresent(recovered::restore);
+        List<MatchResult> actual = commands.subList(split, commands.size()).stream()
+                .map(command -> recovered.handle(INSTRUMENT, command))
+                .toList();
+
+        assertThat(actual).isEqualTo(expected);
+        assertThat(recovered.snapshot(INSTRUMENT)).isEqualTo(uninterrupted.snapshot(INSTRUMENT));
+    }
+
     private static EngineCommand toCommand(Action action, List<UUID> placed) {
         UUID owner = OWNERS.get(action.ownerIndex());
         if (action.cancel() && !placed.isEmpty()) {
             UUID target = placed.get(action.cancelIndex() % placed.size());
-            return new CancelOrder(target, owner);
+            UUID realOwner = OWNERS.get((int) ((target.getLeastSignificantBits() >>> 32) % OWNERS.size()));
+            return new CancelOrder(target, action.cancelIndex() % 4 == 0 ? owner : realOwner);
         }
-        UUID orderId = new UUID(9, placed.size() + 1L);
+        UUID orderId = new UUID(9, ((long) action.ownerIndex() << 32) | (placed.size() + 1L));
         placed.add(orderId);
-        return new PlaceOrder(orderId, owner, action.side(), action.type(), action.priceMinor(), action.quantity());
+        return new PlaceOrder(orderId, owner, action.side(), action.type(), action.priceMinor(), action.quantity(), T0);
     }
 }

@@ -25,6 +25,18 @@ final class Order {
         this.remaining = command.quantity();
     }
 
+    /** Відновлення заявки зі знімка. */
+    Order(RestingOrder resting) {
+        this.orderId = resting.orderId();
+        this.ownerId = resting.ownerId();
+        this.side = resting.side();
+        this.type = OrderType.LIMIT;
+        this.priceMinor = resting.priceMinor();
+        this.quantity = resting.quantity();
+        this.sequence = resting.sequence();
+        this.remaining = resting.remainingQuantity();
+    }
+
     UUID orderId() {
         return orderId;
     }
@@ -67,6 +79,6 @@ final class Order {
     }
 
     RestingOrder view() {
-        return new RestingOrder(orderId, ownerId, side, priceMinor, remaining, sequence);
+        return new RestingOrder(orderId, ownerId, side, priceMinor, quantity, remaining, sequence);
     }
 }
