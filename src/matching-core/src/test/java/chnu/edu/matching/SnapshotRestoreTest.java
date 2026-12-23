@@ -103,9 +103,10 @@ class SnapshotRestoreTest {
         Instant later = T0.plus(Duration.ofHours(25));
         engine.handle(INSTRUMENT, limit(4, ALICE, Side.SELL, 52_000, 1, later));
 
-        int forgotten = engine.forgetInactiveOrdersSubmittedBefore(later.minus(Duration.ofHours(24)));
+        int forgotten = engine.forgetInactiveOrdersSubmittedBefore(INSTRUMENT, later.minus(Duration.ofHours(24)));
 
         assertThat(forgotten).isEqualTo(2);
+        assertThat(engine.forgetInactiveOrdersSubmittedBefore(new UUID(1, 1), later)).isZero();
         assertThat(engine.snapshot(INSTRUMENT).orElseThrow().knownOrders()).extracting(KnownOrder::orderId)
                 .containsExactly(new UUID(9, 3), new UUID(9, 4));
     }

@@ -57,14 +57,11 @@ public final class MatchingEngine {
         return Set.copyOf(books.keySet());
     }
 
-    /** Застосовує вікно дедуплікації до всіх книг; повертає кількість забутих ідентифікаторів. */
-    public int forgetInactiveOrdersSubmittedBefore(Instant cutoff) {
+    /** Застосовує вікно дедуплікації до книги інструмента; повертає кількість забутих ідентифікаторів. */
+    public int forgetInactiveOrdersSubmittedBefore(UUID instrumentId, Instant cutoff) {
         Objects.requireNonNull(cutoff, "cutoff");
-        int forgotten = 0;
-        for (OrderBook book : books.values()) {
-            forgotten += book.forgetInactiveOrdersSubmittedBefore(cutoff);
-        }
-        return forgotten;
+        OrderBook book = books.get(instrumentId);
+        return book == null ? 0 : book.forgetInactiveOrdersSubmittedBefore(cutoff);
     }
 
     public Optional<OrderBook> book(UUID instrumentId) {
