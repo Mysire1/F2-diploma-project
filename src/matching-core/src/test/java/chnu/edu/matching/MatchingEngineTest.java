@@ -1,16 +1,31 @@
 package chnu.edu.matching;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.assertj.core.groups.Tuple.tuple;
+
+import chnu.edu.matching.command.CancelOrder;
+import chnu.edu.matching.command.EngineCommand;
+import chnu.edu.matching.command.PlaceOrder;
+import chnu.edu.matching.event.EngineEvent;
+import chnu.edu.matching.event.OrderAccepted;
+import chnu.edu.matching.event.OrderCancelled;
+import chnu.edu.matching.event.OrderRejected;
+import chnu.edu.matching.event.TradeExecuted;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
+import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-
 class MatchingEngineTest {
-    private static final String INSTRUMENT = "UAH/USD";
+
+    private static final UUID INSTRUMENT = UUID.fromString("0190a6f2-1111-7000-8000-000000000001");
+    private static final UUID ALICE = UUID.fromString("0190a6f2-aaaa-7000-8000-000000000001");
+    private static final UUID BOB = UUID.fromString("0190a6f2-bbbb-7000-8000-000000000002");
+    private static final UUID CAROL = UUID.fromString("0190a6f2-cccc-7000-8000-000000000003");
 
     private MatchingEngine engine;
     private long nextId;
@@ -21,149 +36,414 @@ class MatchingEngineTest {
         nextId = 1;
     }
 
-    private ExecutionReport limit(String trader, Side side, long qty, long price) {
-        return engine.submit(INSTRUMENT, new NewOrder(nextId++, trader, side, OrderType.LIMIT, price, qty));
+    private UUID newId() {
+        return new UUID(0x0190a6f2_0000_7000L, 0x8000_0000_0000_0000L | nextId++);
     }
 
-    private ExecutionReport market(String trader, Side side, long qty) {
-        return engine.submit(INSTRUMENT, new NewOrder(nextId++, trader, side, OrderType.MARKET, 0, qty));
+    private MatchResult limit(UUID owner, Side side, long price, long qty) {
+        return engine.handle(INSTRUMENT, PlaceOrder.limit(newId(), owner, side, price, qty));
+    }
+
+    private MatchResult market(UUID owner, Side side, long qty) {
+        return engine.handle(INSTRUMENT, PlaceOrder.market(newId(), owner, side, qty));
     }
 
     private OrderBook book() {
-        return engine.book(INSTRUMENT);
+        return engine.book(INSTRUMENT).orElseThrow();
     }
 
-    @Test
-    @DisplayName("Заявка без перетину лягає в книгу")
-    void nonCrossingOrderRests() {
-        ExecutionReport report = limit("A", Side.BUY, 10, 100);
-
-        assertEquals(OrderStatus.NEW, report.status());
-        assertTrue(report.trades().isEmpty());
-        assertEquals(100, book().bestBid().getAsLong());
+    private static List<TradeExecuted> trades(MatchResult result) {
+        return result.events().stream()
+                .filter(TradeExecuted.class::isInstance)
+                .map(TradeExecuted.class::cast)
+                .toList();
     }
 
-    @Test
-    @DisplayName("Пріоритет ціни: першою виконується найкраща ціна")
-    void pricePriority() {
-        limit("A", Side.SELL, 5, 105);
-        limit("B", Side.SELL, 5, 103);
-
-        ExecutionReport report = limit("C", Side.BUY, 5, 110);
-
-        assertEquals(1, report.trades().size());
-        assertEquals(103, report.trades().get(0).price());
+    private static <T extends EngineEvent> T last(MatchResult result, Class<T> type) {
+        EngineEvent event = result.events().getLast();
+        assertThat(event).isInstanceOf(type);
+        return type.cast(event);
     }
 
-    @Test
-    @DisplayName("Пріоритет часу: на одному рівні першою виконується раніша заявка")
-    void timePriority() {
-        ExecutionReport a = limit("A", Side.SELL, 5, 103);
-        ExecutionReport b = limit("B", Side.SELL, 5, 103);
+    @Nested
+    @DisplayName("SRS-FUN-15: Price-Time Priority")
+    class PriceTimePriority {
 
-        ExecutionReport report = limit("C", Side.BUY, 5, 103);
+        @Test
+        @DisplayName("SRS-FUN-15: limit order on an empty book rests with status NEW")
+        void limitOrderOnEmptyBookRests() {
+            MatchResult result = limit(ALICE, Side.BUY, 50_000, 10);
 
-        assertEquals(1, report.trades().size());
-        assertEquals(a.orderId(), report.trades().get(0).sellOrderId());
-        assertEquals("A", report.trades().get(0).sellerId());
-        assertTrue(book().contains(b.orderId()));
-        assertFalse(book().contains(a.orderId()));
+            assertThat(result.status()).isEqualTo(OrderStatus.NEW);
+            assertThat(result.remainingQuantity()).isEqualTo(10);
+            assertThat(result.events()).singleElement().isInstanceOf(OrderAccepted.class);
+            assertThat(book().bestBid()).hasValue(50_000);
+            assertThat(book().bestAsk()).isEmpty();
+        }
+
+        @Test
+        @DisplayName("SRS-FUN-15: best price is executed first")
+        void pricePriority() {
+            limit(ALICE, Side.SELL, 52_500, 5);
+            limit(BOB, Side.SELL, 51_000, 5);
+
+            MatchResult result = limit(CAROL, Side.BUY, 53_000, 5);
+
+            assertThat(trades(result)).singleElement()
+                    .satisfies(t -> assertThat(t.priceMinor()).isEqualTo(51_000))
+                    .satisfies(t -> assertThat(t.sellerId()).isEqualTo(BOB));
+            assertThat(book().bestAsk()).hasValue(52_500);
+        }
+
+        @Test
+        @DisplayName("SRS-FUN-15: at equal price the earlier order is executed first (FIFO)")
+        void timePriority() {
+            UUID first = limit(ALICE, Side.SELL, 50_000, 5).orderId();
+            limit(BOB, Side.SELL, 50_000, 5);
+
+            MatchResult result = limit(CAROL, Side.BUY, 50_000, 5);
+
+            assertThat(trades(result)).singleElement()
+                    .satisfies(t -> assertThat(t.sellOrderId()).isEqualTo(first));
+            assertThat(book().ordersAt(Side.SELL, 50_000)).extracting(RestingOrder::ownerId).containsExactly(BOB);
+        }
+
+        @Test
+        @DisplayName("SRS-FUN-15: trade price equals the price of the resting order")
+        void tradePriceIsRestingPrice() {
+            limit(ALICE, Side.SELL, 50_000, 10);
+
+            MatchResult result = limit(BOB, Side.BUY, 52_000, 10);
+
+            assertThat(result.status()).isEqualTo(OrderStatus.FILLED);
+            assertThat(trades(result)).singleElement()
+                    .satisfies(t -> assertThat(t.priceMinor()).isEqualTo(50_000))
+                    .satisfies(t -> assertThat(t.buyerId()).isEqualTo(BOB))
+                    .satisfies(t -> assertThat(t.sellerId()).isEqualTo(ALICE));
+        }
+
+        @Test
+        @DisplayName("SRS-FUN-15: order sweeps several price levels and removes emptied levels")
+        void sweepsMultipleLevels() {
+            limit(ALICE, Side.SELL, 50_000, 3);
+            limit(BOB, Side.SELL, 50_100, 3);
+            limit(ALICE, Side.SELL, 50_200, 3);
+
+            MatchResult result = limit(CAROL, Side.BUY, 50_100, 5);
+
+            assertThat(trades(result)).extracting(TradeExecuted::priceMinor, TradeExecuted::quantity)
+                    .containsExactly(tuple(50_000L, 3L),
+                            tuple(50_100L, 2L));
+            assertThat(result.status()).isEqualTo(OrderStatus.FILLED);
+            assertThat(book().volumeAt(Side.SELL, 50_000)).isZero();
+            assertThat(book().volumeAt(Side.SELL, 50_100)).isEqualTo(1);
+            assertThat(book().bestAsk()).hasValue(50_100);
+        }
+
+        @Test
+        @DisplayName("SRS-FUN-15: limit order stops at a non-crossing level and rests the remainder")
+        void partialFillRestsRemainder() {
+            limit(ALICE, Side.SELL, 50_000, 4);
+            limit(BOB, Side.SELL, 53_000, 10);
+
+            MatchResult result = limit(CAROL, Side.BUY, 52_000, 10);
+
+            assertThat(result.status()).isEqualTo(OrderStatus.PARTIALLY_FILLED);
+            assertThat(result.filledQuantity()).isEqualTo(4);
+            assertThat(result.remainingQuantity()).isEqualTo(6);
+            assertThat(book().bestBid()).hasValue(52_000);
+            assertThat(book().volumeAt(Side.BUY, 52_000)).isEqualTo(6);
+            assertThat(book().bestAsk()).hasValue(53_000);
+        }
+
+        @Test
+        @DisplayName("SRS-FUN-15: sell order matches against the highest bid")
+        void sellMatchesHighestBid() {
+            limit(ALICE, Side.BUY, 49_000, 5);
+            limit(BOB, Side.BUY, 49_500, 5);
+
+            MatchResult result = limit(CAROL, Side.SELL, 49_000, 7);
+
+            assertThat(trades(result)).extracting(TradeExecuted::priceMinor).containsExactly(49_500L, 49_000L);
+            assertThat(result.status()).isEqualTo(OrderStatus.FILLED);
+            assertThat(book().volumeAt(Side.BUY, 49_000)).isEqualTo(3);
+        }
     }
 
-    @Test
-    @DisplayName("Заявка проходить кілька рівнів цін")
-    void sweepsMultipleLevels() {
-        limit("A", Side.SELL, 5, 103);
-        limit("B", Side.SELL, 8, 104);
+    @Nested
+    @DisplayName("SRS-FUN-15: market orders")
+    class MarketOrders {
 
-        ExecutionReport report = limit("C", Side.BUY, 10, 105);
+        @Test
+        @DisplayName("SRS-FUN-15: market order on an empty book is cancelled with full release")
+        void marketOrderWithoutLiquidity() {
+            MatchResult result = market(ALICE, Side.BUY, 10);
 
-        assertEquals(2, report.trades().size());
-        assertEquals(5, report.trades().get(0).quantity());
-        assertEquals(103, report.trades().get(0).price());
-        assertEquals(5, report.trades().get(1).quantity());
-        assertEquals(104, report.trades().get(1).price());
-        assertEquals(OrderStatus.FILLED, report.status());
-        assertEquals(3, book().volumeAt(Side.SELL, 104));
+            assertThat(result.status()).isEqualTo(OrderStatus.CANCELLED);
+            assertThat(trades(result)).isEmpty();
+            assertThat(last(result, OrderCancelled.class))
+                    .satisfies(c -> assertThat(c.cancelledQuantity()).isEqualTo(10))
+                    .satisfies(c -> assertThat(c.reason()).isEqualTo(OrderCancelled.Reason.NO_LIQUIDITY));
+            assertThat(book().restingOrders()).isEmpty();
+        }
+
+        @Test
+        @DisplayName("SRS-FUN-15: market order takes available liquidity at any price and cancels the rest")
+        void marketOrderPartialLiquidity() {
+            limit(ALICE, Side.SELL, 50_000, 3);
+            limit(BOB, Side.SELL, 90_000, 2);
+
+            MatchResult result = market(CAROL, Side.BUY, 10);
+
+            assertThat(trades(result)).extracting(TradeExecuted::priceMinor).containsExactly(50_000L, 90_000L);
+            assertThat(result.status()).isEqualTo(OrderStatus.CANCELLED);
+            assertThat(result.filledQuantity()).isEqualTo(5);
+            assertThat(result.remainingQuantity()).isZero();
+            assertThat(last(result, OrderCancelled.class).cancelledQuantity()).isEqualTo(5);
+            assertThat(book().restingOrders()).isEmpty();
+        }
+
+        @Test
+        @DisplayName("SRS-FUN-15: fully filled market order is FILLED and never rests")
+        void marketOrderFilled() {
+            limit(ALICE, Side.BUY, 50_000, 10);
+
+            MatchResult result = market(BOB, Side.SELL, 4);
+
+            assertThat(result.status()).isEqualTo(OrderStatus.FILLED);
+            assertThat(book().volumeAt(Side.BUY, 50_000)).isEqualTo(6);
+            assertThat(book().contains(result.orderId())).isFalse();
+        }
     }
 
-    @Test
-    @DisplayName("Часткове виконання лімітної заявки: залишок лягає в книгу")
-    void partialFillOfLimitOrder() {
-        limit("A", Side.SELL, 4, 100);
+    @Nested
+    @DisplayName("Self-Trade Prevention (IM-10)")
+    class SelfTradePrevention {
 
-        ExecutionReport report = limit("B", Side.BUY, 10, 100);
+        @Test
+        @DisplayName("SRS-FUN-15: incoming order meeting own resting order is cancelled, book stays uncrossed")
+        void selfTradeCancelsIncomingRemainder() {
+            UUID ownAsk = limit(ALICE, Side.SELL, 50_000, 5).orderId();
 
-        assertEquals(OrderStatus.PARTIALLY_FILLED, report.status());
-        assertEquals(100, book().bestBid().getAsLong());
-        assertEquals(6, book().volumeAt(Side.BUY, 100));
+            MatchResult result = limit(ALICE, Side.BUY, 52_000, 5);
+
+            assertThat(result.status()).isEqualTo(OrderStatus.CANCELLED);
+            assertThat(trades(result)).isEmpty();
+            assertThat(last(result, OrderCancelled.class).reason())
+                    .isEqualTo(OrderCancelled.Reason.SELF_TRADE_PREVENTION);
+            assertThat(book().contains(ownAsk)).isTrue();
+            assertThat(book().bestBid()).isEmpty();
+        }
+
+        @Test
+        @DisplayName("SRS-FUN-15: trades with other owners before the own order are kept")
+        void tradesBeforeOwnOrderAreKept() {
+            limit(BOB, Side.SELL, 50_000, 3);
+            limit(ALICE, Side.SELL, 50_000, 5);
+            limit(CAROL, Side.SELL, 50_000, 5);
+
+            MatchResult result = limit(ALICE, Side.BUY, 50_000, 10);
+
+            assertThat(trades(result)).singleElement()
+                    .satisfies(t -> assertThat(t.sellerId()).isEqualTo(BOB))
+                    .satisfies(t -> assertThat(t.quantity()).isEqualTo(3));
+            assertThat(result.status()).isEqualTo(OrderStatus.CANCELLED);
+            assertThat(result.filledQuantity()).isEqualTo(3);
+            assertThat(last(result, OrderCancelled.class).cancelledQuantity()).isEqualTo(7);
+            assertThat(book().ordersAt(Side.SELL, 50_000)).extracting(RestingOrder::ownerId)
+                    .containsExactly(ALICE, CAROL);
+        }
     }
 
-    @Test
-    @DisplayName("Ціна угоди дорівнює ціні заявки, що стояла в книзі")
-    void tradePriceIsRestingPrice() {
-        limit("A", Side.SELL, 5, 100);
+    @Nested
+    @DisplayName("SRS-FUN-16: cancellation")
+    class Cancellation {
 
-        ExecutionReport report = limit("B", Side.BUY, 5, 120);
+        @Test
+        @DisplayName("SRS-FUN-16: owner cancels an active order and the level is removed")
+        void ownerCancelsOrder() {
+            UUID orderId = limit(ALICE, Side.BUY, 50_000, 10).orderId();
+            limit(BOB, Side.SELL, 50_000, 4);
 
-        assertEquals(1, report.trades().size());
-        assertEquals(100, report.trades().get(0).price());
+            MatchResult result = engine.handle(INSTRUMENT, new CancelOrder(orderId, ALICE));
+
+            assertThat(result.status()).isEqualTo(OrderStatus.CANCELLED);
+            assertThat(result.filledQuantity()).isEqualTo(4);
+            assertThat(result.remainingQuantity()).isZero();
+            assertThat(last(result, OrderCancelled.class))
+                    .satisfies(c -> assertThat(c.cancelledQuantity()).isEqualTo(6))
+                    .satisfies(c -> assertThat(c.reason()).isEqualTo(OrderCancelled.Reason.OWNER_REQUEST));
+            assertThat(book().bestBid()).isEmpty();
+        }
+
+        @Test
+        @DisplayName("SRS-FUN-16: cancelling keeps other orders of the level in FIFO order")
+        void cancelInMiddleOfLevel() {
+            UUID first = limit(ALICE, Side.SELL, 50_000, 1).orderId();
+            UUID middle = limit(BOB, Side.SELL, 50_000, 1).orderId();
+            UUID lastOrder = limit(CAROL, Side.SELL, 50_000, 1).orderId();
+
+            engine.handle(INSTRUMENT, new CancelOrder(middle, BOB));
+
+            assertThat(book().ordersAt(Side.SELL, 50_000)).extracting(RestingOrder::orderId)
+                    .containsExactly(first, lastOrder);
+        }
+
+        @Test
+        @DisplayName("SRS-FUN-16: another owner's order is reported as not found")
+        void foreignOrderNotFound() {
+            UUID orderId = limit(ALICE, Side.BUY, 50_000, 10).orderId();
+
+            MatchResult result = engine.handle(INSTRUMENT, new CancelOrder(orderId, BOB));
+
+            assertThat(last(result, OrderRejected.class).reason()).isEqualTo(OrderRejected.Reason.ORDER_NOT_FOUND);
+            assertThat(book().contains(orderId)).isTrue();
+        }
+
+        @Test
+        @DisplayName("SRS-FUN-16: filled or already cancelled order is not active")
+        void inactiveOrder() {
+            UUID orderId = limit(ALICE, Side.BUY, 50_000, 2).orderId();
+            limit(BOB, Side.SELL, 50_000, 2);
+
+            MatchResult result = engine.handle(INSTRUMENT, new CancelOrder(orderId, ALICE));
+
+            assertThat(result.status()).isEqualTo(OrderStatus.REJECTED);
+            assertThat(last(result, OrderRejected.class).reason()).isEqualTo(OrderRejected.Reason.ORDER_NOT_ACTIVE);
+        }
+
+        @Test
+        @DisplayName("SRS-FUN-16: unknown order or unknown instrument is not found")
+        void unknownOrder() {
+            limit(ALICE, Side.BUY, 50_000, 1);
+            UUID otherInstrument = UUID.fromString("0190a6f2-2222-7000-8000-000000000002");
+
+            MatchResult unknownOrder = engine.handle(INSTRUMENT, new CancelOrder(newId(), ALICE));
+            MatchResult unknownBook = engine.handle(otherInstrument, new CancelOrder(newId(), ALICE));
+
+            assertThat(last(unknownOrder, OrderRejected.class).reason())
+                    .isEqualTo(OrderRejected.Reason.ORDER_NOT_FOUND);
+            assertThat(last(unknownBook, OrderRejected.class).reason())
+                    .isEqualTo(OrderRejected.Reason.ORDER_NOT_FOUND);
+            assertThat(engine.book(otherInstrument)).isEmpty();
+        }
+
+        @Test
+        @DisplayName("SRS-FUN-16: cancel command without ids is invalid")
+        void cancelWithoutIds() {
+            limit(ALICE, Side.BUY, 50_000, 1);
+
+            MatchResult result = engine.handle(INSTRUMENT, new CancelOrder(null, ALICE));
+
+            assertThat(last(result, OrderRejected.class).reason()).isEqualTo(OrderRejected.Reason.INVALID_ORDER);
+        }
     }
 
-    @Test
-    @DisplayName("Ринкова заявка: невиконаний залишок скасовується")
-    void marketOrderRemainderCancelled() {
-        limit("A", Side.SELL, 3, 100);
-        limit("B", Side.SELL, 3, 101);
+    @Nested
+    @DisplayName("Validation (2.6.4, step 1)")
+    class Validation {
 
-        ExecutionReport report = market("C", Side.BUY, 10);
+        @Test
+        @DisplayName("SRS-FUN-15: non-positive quantity, non-positive limit price and missing fields are rejected")
+        void invalidOrdersRejected() {
+            assertThat(last(limit(ALICE, Side.BUY, 50_000, 0), OrderRejected.class).reason())
+                    .isEqualTo(OrderRejected.Reason.INVALID_QUANTITY);
+            assertThat(last(limit(ALICE, Side.BUY, 0, 5), OrderRejected.class).reason())
+                    .isEqualTo(OrderRejected.Reason.INVALID_PRICE);
+            assertThat(last(limit(ALICE, null, 50_000, 5), OrderRejected.class).reason())
+                    .isEqualTo(OrderRejected.Reason.INVALID_ORDER);
+            assertThat(last(limit(null, Side.BUY, 50_000, 5), OrderRejected.class).reason())
+                    .isEqualTo(OrderRejected.Reason.INVALID_ORDER);
+            assertThat(book().restingOrders()).isEmpty();
+            assertThat(book().lastSequence()).isZero();
+        }
 
-        assertEquals(2, report.trades().size());
-        assertEquals(OrderStatus.CANCELLED, report.status());
-        assertEquals(6, report.filledQuantity());
-        assertTrue(book().bestBid().isEmpty());
+        @Test
+        @DisplayName("SRS-FUN-15: market order without price is valid")
+        void marketOrderNeedsNoPrice() {
+            assertThat(market(ALICE, Side.SELL, 1).status()).isEqualTo(OrderStatus.CANCELLED);
+        }
+
+        @Test
+        @DisplayName("SRS-FUN-15: duplicate orderId is rejected without changing the book")
+        void duplicateOrderIdRejected() {
+            UUID orderId = newId();
+            engine.handle(INSTRUMENT, PlaceOrder.limit(orderId, ALICE, Side.BUY, 50_000, 1));
+
+            MatchResult result = engine.handle(INSTRUMENT, PlaceOrder.limit(orderId, ALICE, Side.BUY, 50_000, 1));
+
+            assertThat(last(result, OrderRejected.class).reason())
+                    .isEqualTo(OrderRejected.Reason.DUPLICATE_ORDER_ID);
+            assertThat(book().volumeAt(Side.BUY, 50_000)).isEqualTo(1);
+        }
+
+        @Test
+        void nullArgumentsAreProgrammingErrors() {
+            PlaceOrder command = PlaceOrder.market(newId(), ALICE, Side.BUY, 1);
+
+            assertThatThrownBy(() -> engine.handle(null, command)).isInstanceOf(NullPointerException.class);
+            assertThatThrownBy(() -> engine.handle(INSTRUMENT, null)).isInstanceOf(NullPointerException.class);
+        }
     }
 
-    @Test
-    @DisplayName("Скасування заявки прибирає її з книги, повторне скасування повертає false")
-    void cancelOrder() {
-        ExecutionReport report = limit("A", Side.BUY, 10, 100);
+    @Nested
+    @DisplayName("Determinism (SRS-NFR-REL-04)")
+    class Determinism {
 
-        assertTrue(engine.cancel(INSTRUMENT, report.orderId()));
-        assertTrue(book().bestBid().isEmpty());
-        assertFalse(engine.cancel(INSTRUMENT, report.orderId()));
-    }
+        @Test
+        @DisplayName("SRS-NFR-REL-04: same command sequence produces same results, events and trade ids")
+        void replayProducesSameEvents() {
+            List<EngineCommand> commands = List.of(
+                    PlaceOrder.limit(new UUID(1, 1), ALICE, Side.SELL, 50_000, 5),
+                    PlaceOrder.limit(new UUID(1, 2), BOB, Side.SELL, 50_100, 5),
+                    PlaceOrder.limit(new UUID(1, 3), CAROL, Side.BUY, 50_100, 7),
+                    new CancelOrder(new UUID(1, 2), BOB),
+                    PlaceOrder.market(new UUID(1, 4), ALICE, Side.BUY, 3));
 
-    @Test
-    @DisplayName("Порожній рівень ціни видаляється після зведення")
-    void emptyLevelRemoved() {
-        limit("A", Side.SELL, 5, 100);
+            assertThat(run(commands)).isEqualTo(run(commands));
+        }
 
-        limit("B", Side.BUY, 5, 100);
+        @Test
+        @DisplayName("SRS-NFR-REL-04: sequence numbers grow monotonically for orders and trades")
+        void sequencesAreMonotonic() {
+            MatchResult first = limit(ALICE, Side.SELL, 50_000, 5);
+            MatchResult second = limit(BOB, Side.BUY, 50_000, 5);
 
-        assertTrue(book().bestAsk().isEmpty());
-    }
+            assertThat(((OrderAccepted) first.events().getFirst()).sequence()).isEqualTo(1);
+            assertThat(((OrderAccepted) second.events().getFirst()).sequence()).isEqualTo(2);
+            assertThat(trades(second).getFirst().sequence()).isEqualTo(3);
+            assertThat(book().lastSequence()).isEqualTo(3);
+        }
 
-    @Test
-    @DisplayName("Некоректні заявки відхиляються з причиною")
-    void invalidOrdersRejected() {
-        ExecutionReport zeroQty = limit("A", Side.BUY, 0, 100);
-        ExecutionReport zeroPrice = limit("A", Side.BUY, 10, 0);
-        limit("A", Side.BUY, 10, 100);
-        ExecutionReport duplicate = engine.submit(INSTRUMENT,
-                new NewOrder(nextId - 1, "A", Side.BUY, OrderType.LIMIT, 100, 10));
-
-        for (ExecutionReport report : new ExecutionReport[]{zeroQty, zeroPrice, duplicate}) {
-            assertEquals(OrderStatus.REJECTED, report.status());
-            assertFalse(report.rejectReason() == null || report.rejectReason().isBlank());
+        private List<MatchResult> run(List<EngineCommand> commands) {
+            MatchingEngine replay = new MatchingEngine();
+            List<MatchResult> results = new ArrayList<>();
+            commands.forEach(command -> results.add(replay.handle(INSTRUMENT, command)));
+            return results;
         }
     }
 
     @Test
-    @DisplayName("Order.fill кидає виняток, якщо кількість перевищує залишок")
-    void fillRejectsExcessQuantity() {
-        Order order = new Order(new NewOrder(1, "A", Side.BUY, OrderType.LIMIT, 100, 5), 1);
+    void restingOrdersListsBidsThenAsksInPriority() {
+        limit(ALICE, Side.BUY, 49_000, 1);
+        limit(BOB, Side.BUY, 49_500, 1);
+        limit(CAROL, Side.SELL, 51_000, 1);
+        limit(ALICE, Side.SELL, 50_500, 1);
 
-        assertThrows(IllegalArgumentException.class, () -> order.fill(6));
+        assertThat(book().restingOrders()).extracting(RestingOrder::priceMinor)
+                .containsExactly(49_500L, 49_000L, 50_500L, 51_000L);
+        assertThat(book().ordersAt(Side.BUY, 1)).isEmpty();
+        assertThat(book().instrumentId()).isEqualTo(INSTRUMENT);
+    }
+
+    @Test
+    @DisplayName("Order.fill rejects quantities outside [1..remaining]")
+    void fillRejectsInvalidQuantity() {
+        Order order = new Order(PlaceOrder.limit(newId(), ALICE, Side.BUY, 50_000, 5), 1);
+
+        assertThatThrownBy(() -> order.fill(0)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> order.fill(6)).isInstanceOf(IllegalArgumentException.class);
+        order.fill(5);
+        assertThat(order.isFilled()).isTrue();
     }
 }
