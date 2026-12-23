@@ -18,10 +18,6 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/**
- * Операції {@code placeOrder} (API-REQ-05) і {@code cancelOrder} (API-REQ-06) за {@code openapi.yaml}.
- * Власник заявки береться лише з claim {@code sub} (2.4.3).
- */
 @RestController
 @RequestMapping("/api/v1/instruments/{instrumentId}/orders")
 public class OrderController {

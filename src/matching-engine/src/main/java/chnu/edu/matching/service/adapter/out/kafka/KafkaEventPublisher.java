@@ -12,11 +12,6 @@ import java.util.List;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Component;
 
-/**
- * Публікує події рушія в топік {@code matching.events} (ключ — {@code instrumentId}). Відправлення
- * виконується в транзакції Kafka контейнера споживача, тому події й offset команди фіксуються атомарно
- * (ADR-002).
- */
 @Component
 public class KafkaEventPublisher implements EventPublisher {
 

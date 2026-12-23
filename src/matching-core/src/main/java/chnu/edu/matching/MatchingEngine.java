@@ -13,13 +13,6 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
-/**
- * Рушій зведення заявок: маршрутизує команди до книг інструментів (SRS-FUN-15, SRS-FUN-16).
- *
- * <p>Екземпляр не потокобезпечний: усі команди книг, призначених екземпляру, обробляє один потік
- * у порядку журналу {@code orders.commands} (Single Writer, SRS-NFR-SCAL-02). Обробка детермінована:
- * однакова послідовність команд дає однакові результати й події.
- */
 public final class MatchingEngine {
 
     private final Map<UUID, OrderBook> books = new HashMap<>();
@@ -42,13 +35,11 @@ public final class MatchingEngine {
         return book(instrumentId).map(OrderBook::snapshot);
     }
 
-    /** Замінює книгу інструмента відновленою зі знімка (SRS-NFR-REL-04). */
     public void restore(BookSnapshot snapshot) {
         Objects.requireNonNull(snapshot, "snapshot");
         books.put(snapshot.instrumentId(), OrderBook.restore(snapshot));
     }
 
-    /** Вилучає книгу інструмента, наприклад після передачі розділу журналу іншому екземпляру. */
     public void remove(UUID instrumentId) {
         books.remove(instrumentId);
     }
@@ -57,7 +48,6 @@ public final class MatchingEngine {
         return Set.copyOf(books.keySet());
     }
 
-    /** Застосовує вікно дедуплікації до книги інструмента; повертає кількість забутих ідентифікаторів. */
     public int forgetInactiveOrdersSubmittedBefore(UUID instrumentId, Instant cutoff) {
         Objects.requireNonNull(cutoff, "cutoff");
         OrderBook book = books.get(instrumentId);

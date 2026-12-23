@@ -3,7 +3,6 @@ package chnu.edu.matching;
 import chnu.edu.matching.command.PlaceOrder;
 import java.util.UUID;
 
-/** Заявка всередині рушія з поточним невиконаним залишком. Змінюється лише потоком своєї книги. */
 final class Order {
     private final UUID orderId;
     private final UUID ownerId;
@@ -25,7 +24,6 @@ final class Order {
         this.remaining = command.quantity();
     }
 
-    /** Відновлення заявки зі знімка. */
     Order(RestingOrder resting) {
         this.orderId = resting.orderId();
         this.ownerId = resting.ownerId();
@@ -69,7 +67,6 @@ final class Order {
         return remaining == 0;
     }
 
-    /** Зменшує залишок на {@code qty}; кидає {@link IllegalArgumentException}, якщо {@code qty ∉ [1..remaining]}. */
     void fill(long qty) {
         if (qty <= 0 || qty > remaining) {
             throw new IllegalArgumentException(

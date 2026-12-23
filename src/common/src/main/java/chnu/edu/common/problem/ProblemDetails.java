@@ -4,13 +4,6 @@ import java.util.List;
 import java.util.Objects;
 import java.util.regex.Pattern;
 
-/**
- * Відповідь про помилку у форматі RFC 9457 (Problem Details), схема {@code ProblemDetails}
- * з {@code docs/api/openapi.yaml}; SRS-NFR-SEC-05.
- *
- * <p>Клас не залежить від Spring: сервіси серіалізують його Jackson з media type
- * {@value #MEDIA_TYPE}. Стек викликів і внутрішні деталі в полях не передаються.
- */
 public record ProblemDetails(
         String type,
         String title,
@@ -29,7 +22,6 @@ public record ProblemDetails(
     public ProblemDetails {
         Objects.requireNonNull(type, "type");
         Objects.requireNonNull(title, "title");
-        // EXCEPTION handler
         if (status < 400 || status > 599) {
             throw new IllegalArgumentException("Problem status must be 4xx or 5xx, was " + status);
         }
@@ -39,7 +31,6 @@ public record ProblemDetails(
         errors = errors == null ? List.of() : List.copyOf(errors);
     }
 
-    /** Створює проблему з типом {@code TYPE_BASE + slug}, наприклад {@code insufficient-remaining}. */
     public static ProblemDetails of(String slug, String title, int status) {
         if (slug == null || !SLUG.matcher(slug).matches()) {
             throw new IllegalArgumentException("Problem type slug must be kebab-case, was " + slug);
@@ -63,7 +54,6 @@ public record ProblemDetails(
         return new ProblemDetails(type, title, status, detail, instance, traceId, newErrors);
     }
 
-    /** Помилка валідації окремого поля (для відповіді 400). */
     public record FieldError(String field, String message) {
         public FieldError {
             Objects.requireNonNull(field, "field");

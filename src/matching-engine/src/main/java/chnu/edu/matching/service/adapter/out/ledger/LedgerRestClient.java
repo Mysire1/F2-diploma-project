@@ -23,10 +23,6 @@ import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 
-/**
- * Клієнт внутрішнього API Ledger & Escrow Service ({@code API-INT-01}, {@code API-INT-02}): тайм-аут 2 с,
- * Circuit Breaker Resilience4j (SRS-NFR-REL-06), компенсаційне звільнення резерву з повторами (EF-02A).
- */
 public class LedgerRestClient implements LedgerReservations, AutoCloseable {
 
     static final Duration TIMEOUT = Duration.ofSeconds(2);

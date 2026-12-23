@@ -7,7 +7,6 @@ import com.tngtech.archunit.junit.AnalyzeClasses;
 import com.tngtech.archunit.junit.ArchTest;
 import com.tngtech.archunit.lang.ArchRule;
 
-/** Правила гексагональної архітектури (CLAUDE.md §5, розділ 2.3). */
 @AnalyzeClasses(packages = "chnu.edu.matching", importOptions = ImportOption.DoNotIncludeTests.class)
 class ArchitectureTest {
 

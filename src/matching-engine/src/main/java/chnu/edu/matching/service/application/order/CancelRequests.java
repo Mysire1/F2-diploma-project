@@ -12,10 +12,6 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
 
-/**
- * Запит-відповідь для синхронного скасування: HTTP-запит чекає, доки потік книги застосує команду
- * {@code CancelOrder} з журналу, і отримує її результат (контракт {@code cancelOrder}: 200, 404 або 409).
- */
 public final class CancelRequests implements ProcessedCommandListener {
 
     private record Key(UUID orderId, UUID ownerId) {

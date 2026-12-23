@@ -25,11 +25,6 @@ import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.web.SecurityFilterChain;
 
-/**
- * Контур безпеки сервісу рушія (2.4): перевірка JWT лише з алгоритмом RS256, видавця, аудиторії й строку
- * дії (SRS-NFR-SEC-01), ролі з {@code realm_access.roles} і {@code @PreAuthorize} на методах контролера
- * (SRS-NFR-SEC-02). Сервіс не зберігає сесій. Канал WebSocket автентифікується під час рукостискання.
- */
 @Configuration
 @EnableMethodSecurity
 public class SecurityConfiguration {
@@ -72,7 +67,6 @@ public class SecurityConfiguration {
         return decoder;
     }
 
-    /** Строк дії і {@code nbf}, видавець і аудиторія токена. */
     public static OAuth2TokenValidator<Jwt> validator(String issuer, String audience) {
         OAuth2TokenValidator<Jwt> audienceValidator = jwt -> {
             List<String> aud = jwt.getAudience();
