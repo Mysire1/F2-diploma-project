@@ -4,7 +4,7 @@ import chnu.edu.matching.Side;
 import chnu.edu.matching.command.CancelOrder;
 import chnu.edu.matching.command.EngineCommand;
 import chnu.edu.matching.command.PlaceOrder;
-import chnu.edu.matching.service.adapter.in.kafka.CommandMessage;
+import chnu.edu.matching.service.adapter.kafka.CommandMessage;
 import chnu.edu.matching.service.application.CommandProcessor;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -62,6 +62,7 @@ final class JournalHarness implements AutoCloseable {
             "spring.kafka.producer.transaction-id-prefix=matching-" + suffix + "-",
             "server.port=0",
             "logging.level.root=WARN",
+            "matching.release.enabled=false",
         };
         this.extraProperties = Stream.of(Infrastructure.springProperties(), own, extraProperties)
                 .flatMap(Stream::of).toArray(String[]::new);

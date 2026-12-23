@@ -60,7 +60,7 @@ class RecoveringAfterRollbackProcessorTest {
         consumer.commitSync(Map.of(PARTITION, new OffsetAndMetadata(1)));
         ConsumerRecord<Object, Object> record = new ConsumerRecord<>(PARTITION.topic(), 0, 1, null, null);
 
-        new RecoveringAfterRollbackProcessor(processor).process(List.of(record), consumer, null,
+        new RecoveringAfterRollbackProcessor(processor, MatchingPropertiesFixture.properties()).process(List.of(record), consumer, null,
                 new IllegalStateException("commit failed"), true, ContainerProperties.EOSMode.V2);
 
         assertThat(consumer.position(PARTITION)).isZero();

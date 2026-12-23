@@ -2,6 +2,8 @@ package chnu.edu.matching.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.time.Duration;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -25,6 +27,7 @@ class MatchingEngineApplicationTest {
         }
         registry.add("spring.kafka.consumer.group-id", () -> "matching-engine-health");
         registry.add("matching.topics.commands", () -> "orders.commands.health");
+        registry.add("matching.release.enabled", () -> "false");
     }
 
     @Test
@@ -36,10 +39,12 @@ class MatchingEngineApplicationTest {
     }
 
     @Test
+    @DisplayName("SRS-NFR-REL-04: readiness becomes UP once the journal partitions are assigned and replayed")
     void readinessProbeIsExposed() {
-        ResponseEntity<String> response = rest.getForEntity("/actuator/health/readiness", String.class);
+        JournalHarness.await(Duration.ofSeconds(60), () ->
+                rest.getForEntity("/actuator/health/readiness", String.class).getStatusCode() == HttpStatus.OK);
 
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
+        ResponseEntity<String> response = rest.getForEntity("/actuator/health/readiness", String.class);
         assertThat(response.getBody()).contains("\"status\":\"UP\"");
     }
 }
