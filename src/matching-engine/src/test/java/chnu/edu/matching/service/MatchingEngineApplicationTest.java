@@ -8,12 +8,24 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class MatchingEngineApplicationTest {
 
     @Autowired
     private TestRestTemplate rest;
+
+    @DynamicPropertySource
+    static void infrastructure(DynamicPropertyRegistry registry) {
+        for (String property : Infrastructure.springProperties()) {
+            String[] kv = property.split("=", 2);
+            registry.add(kv[0], () -> kv[1]);
+        }
+        registry.add("spring.kafka.consumer.group-id", () -> "matching-engine-health");
+        registry.add("matching.topics.commands", () -> "orders.commands.health");
+    }
 
     @Test
     void healthEndpointReportsUp() {
