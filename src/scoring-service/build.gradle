@@ -1,0 +1,38 @@
+plugins {
+    id 'java-library'
+    alias(libs.plugins.jmh)
+}
+
+dependencies {
+    implementation project(':common')
+
+    testImplementation libs.jqwik
+}
+
+tasks.named('jacocoTestCoverageVerification') {
+    dependsOn 'test'
+    violationRules {
+        rule {
+            limit {
+                counter = 'LINE'
+                minimum = 0.80
+            }
+        }
+    }
+}
+
+tasks.named('check') {
+    dependsOn 'jacocoTestCoverageVerification'
+}
+
+jmh {
+    jmhVersion = libs.versions.jmh.core.get()
+    fork = 2
+    warmupIterations = 3
+    warmup = '2s'
+    iterations = 5
+    timeOnIteration = '2s'
+    jvmArgs = ['-Xms512m', '-Xmx512m']
+    resultFormat = 'JSON'
+    resultsFile = project.layout.buildDirectory.file('results/jmh/results.json')
+}

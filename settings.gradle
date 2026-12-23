@@ -1,1 +1,32 @@
+plugins {
+    id 'org.gradle.toolchains.foojay-resolver-convention' version '1.0.0'
+}
+
 rootProject.name = 'F2-diploma-project'
+
+include ':common'
+project(':common').projectDir = file('src/common')
+
+include ':matching-core'
+project(':matching-core').projectDir = file('src/matching-core')
+
+include ':matching-engine'
+project(':matching-engine').projectDir = file('src/matching-engine')
+
+include ':distribution-service'
+project(':distribution-service').projectDir = file('src/distribution-service')
+
+include ':ledger-service'
+project(':ledger-service').projectDir = file('src/ledger-service')
+
+include ':scoring-service'
+project(':scoring-service').projectDir = file('src/scoring-service')
+
+include ':campaign-service'
+project(':campaign-service').projectDir = file('src/campaign-service')
+
+include ':psp-stub'
+project(':psp-stub').projectDir = file('deploy/psp-stub')
+
+include ':system-tests'
+project(':system-tests').projectDir = file('src/system-tests')
