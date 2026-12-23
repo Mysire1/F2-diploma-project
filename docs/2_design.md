@@ -369,7 +369,7 @@ flowchart TB
 
 ### 2.4.5. Захист вебхуків платіжного провайдера
 
-Ендпоінт `POST /api/v1/webhooks/payments` перевіряє підпис HMAC-SHA256 від рядка `{X-Timestamp}.{тіло}` спільним секретом провайдера; порівняння виконується за сталий час (`MessageDigest.isEqual`). Мітка часу, старша за 300 с, відхиляється (захист від повторного відтворення); `eventId` записується в `processed_messages`, тому повторна доставка не змінює стан. Сума і `investmentId` з вебхука звіряються з даними Saga: розбіжність переводить Saga у стан ручної перевірки замість підтвердження платежу.
+Ендпоінт `POST /api/v1/webhooks/payments` перевіряє підпис HMAC-SHA256 від рядка `{X-Timestamp}.{тіло}` спільним секретом провайдера; порівняння виконується за сталий час (`MessageDigest.isEqual`). Мітка часу, старша за 300 с, відхиляється (захист від повторного відтворення); `eventId` записується в `processed_messages`, тому повторна доставка не змінює стан. Сума і `investmentId` з вебхука звіряються з даними Saga: розбіжність переводить Saga у стан ручної перевірки замість підтвердження платежу (`current_step = 'MANUAL_REVIEW'`; планувальник дедлайнів таку Saga не обробляє, IM-19).
 
 ### 2.4.6. Обмеження навантаження і транспорт
 
@@ -571,7 +571,7 @@ flowchart TB
 | 7 | — | `PaymentProviderClient` викликає `POST /payments` провайдера з `orderRef = investmentId`, `amount = 250000` і ключем ідемпотентності `investmentId` (тайм-аут 2 с, Circuit Breaker); отримує `ACCEPTED` і `paymentUrl`. Saga переходить у `AWAITING_PAYMENT`, публікується `InvestmentPaymentPending`; Campaign Service встановлює `investments.status = 'PAYMENT_PENDING'` і `payment_url` |
 | 8 | Інвестор бачить статус «Очікує оплати» і натискає «Перейти до оплати» | Web UI опитує `GET /api/v1/investments/{investmentId}` кожні 2 с; отримавши `PAYMENT_PENDING`, показує кнопку з `paymentUrl` |
 | 9 | Інвестор вводить дані картки на сторінці провайдера і підтверджує оплату | Дані картки вводяться лише на сторінці провайдера й не надходять у систему. Провайдер надсилає `POST /api/v1/webhooks/payments` зі статусом `SUCCEEDED` |
-| 10 | — | Ledger & Escrow Service перевіряє HMAC-SHA256 підпис, вік мітки часу ≤ 300 с, відсутність `eventId` у `processed_messages`, збіг `amountMinor` і `investmentId` із Saga. Транзакція Ledger DB: `SELECT ... FROM accounts WHERE id IN (:escrow, :clearing) FOR UPDATE`; `INSERT journal_entries`; `INSERT postings` (`ESCROW +250000`, `CLEARING −250000`); відкладений тригер перевіряє суму проводок = 0; `UPDATE saga_instances SET status = 'COMPLETED'`; outbox `InvestmentConfirmed`; `COMMIT`; відповідь провайдеру `204` |
+| 10 | — | Ledger & Escrow Service перевіряє HMAC-SHA256 підпис, вік мітки часу ≤ 300 с, відсутність `eventId` у `processed_messages`, збіг `amountMinor` і `investmentId` із Saga. Транзакція Ledger DB: `SELECT ... FROM accounts WHERE id IN (:escrow, :clearing, :clearingShares, :shares) FOR UPDATE`; `INSERT journal_entries`; `INSERT postings` (`ESCROW +250000`, `CLEARING −250000`, `SHARES +5` інвестора, `CLEARING −5` у частках кампанії, IM-18); відкладений тригер перевіряє суму проводок = 0; `UPDATE saga_instances SET status = 'COMPLETED'`; outbox `InvestmentConfirmed`; `COMMIT`; відповідь провайдеру `204` |
 | 11 | — | Campaign Service споживає `InvestmentConfirmed`: `UPDATE investments SET status = 'CONFIRMED', version = version + 1`; `DEL reservation:{investmentId}`. Якщо `campaign:{id}:remaining = 0`, кампанія переходить у `ESCROW` із записом у `campaign_transitions`. Notification Service надсилає лист |
 | 12 | Інвестор бачить статус «Підтверджено» і кількість придбаних часток | Наступний запит опитування повертає `CONFIRMED`; Web UI припиняє опитування |
 
@@ -579,7 +579,7 @@ flowchart TB
 
 1. `investments`: запис у статусі `CONFIRMED` з кількістю часток `amount / share_price`; ключ ідемпотентності зберігається, і повтор запиту протягом 24 год повертає ту саму інвестицію.
 2. Redis: `campaign:{id}:remaining` зменшено на суму інвестиції; ключ `reservation:{investmentId}` видалено.
-3. Ledger DB: операція з двома проводками, сума яких дорівнює 0; залишок ескроу-рахунку кампанії збільшено на суму інвестиції; `saga_instances.status = 'COMPLETED'`; `eventId` вебхука записано в `processed_messages`.
+3. Ledger DB: операція з чотирма проводками, сума яких дорівнює 0 окремо для копійок і для часток; залишок ескроу-рахунку кампанії збільшено на суму інвестиції, рахунок часток інвестора — на кількість придбаних часток (IM-18); `saga_instances.status = 'COMPLETED'`; `eventId` вебхука записано в `processed_messages`.
 4. Події `InvestmentReserved`, `InvestmentPaymentPending`, `InvestmentConfirmed` опубліковано в Kafka (`published_at` заповнено); у Jaeger є повний трейс з одним `traceId`.
 5. Якщо залишок став нульовим: кампанія у статусі `ESCROW`, перехід зафіксовано в `campaign_transitions`.
 
@@ -830,7 +830,7 @@ flowchart TD
    2. Якщо `resp = ACCEPTED`, то `inv.status := PAYMENT_PENDING`; `inv.paymentUrl := resp.paymentUrl`; `saga.status := AWAITING_PAYMENT`; перейти до кроку 7.
    3. `saga.attempts := saga.attempts + 1`; затримка `2^saga.attempts` с.
 7. Якщо `saga.attempts = N_max`, перейти до кроку 9 (компенсація).
-8. Очікування події `PaymentResult` (надходить вебхуком платіжного провайдера, API-REQ-07) до `saga.deadline`. Подія з `msgId`, що є в `PROCESSED_MESSAGES`, ігнорується. Якщо `PaymentResult.status = SUCCEEDED AND now ≤ saga.deadline`, то в одній транзакції: `E := entry(INVESTMENT)`; `P[1] := (ESCROW(c), +a)`; `P[2] := (CLEARING, −a)`; перевірка `P[1].amount + P[2].amount = 0`; `inv.status := CONFIRMED`; `saga.status := COMPLETED`; подія `InvestmentConfirmed`. Якщо `REMAINING(c.id) = 0`, то `c.status := ESCROW`. Завершити. Якщо до `saga.deadline` подію не отримано, то `st := PAYMENT.STATUS(inv.id)`; якщо `st = SUCCEEDED`, то виконати проведення, як для `SUCCEEDED`; інакше `PAYMENT.CANCEL(inv.id)` і перейти до кроку 9.
+8. Очікування події `PaymentResult` (надходить вебхуком платіжного провайдера, API-REQ-07) до `saga.deadline`. Подія з `msgId`, що є в `PROCESSED_MESSAGES`, ігнорується. Якщо `PaymentResult.status = SUCCEEDED AND now ≤ saga.deadline`, то в одній транзакції: `E := entry(INVESTMENT)`; `P[1] := (ESCROW(c), +a)`; `P[2] := (CLEARING, −a)`; `P[3] := (SHARES(u, c), +a / c.share_price)`; `P[4] := (CLEARING(c), −a / c.share_price)`; перевірка `P[1].amount + P[2].amount = 0` і `P[3].amount + P[4].amount = 0` (IM-18); `inv.status := CONFIRMED`; `saga.status := COMPLETED`; подія `InvestmentConfirmed`. Якщо `REMAINING(c.id) = 0`, то `c.status := ESCROW`. Завершити. Якщо до `saga.deadline` подію не отримано, то `st := PAYMENT.STATUS(inv.id)`; якщо `st = SUCCEEDED`, то виконати проведення, як для `SUCCEEDED`; інакше `PAYMENT.CANCEL(inv.id)` і перейти до кроку 9.
 9. Компенсація: `saga.status := COMPENSATING`; `RELEASE(c.id, a)`; `inv.status := FAILED`; `saga.status := COMPENSATED`; подія `InvestmentFailed`.
 10. Якщо `PaymentResult.status = SUCCEEDED` надходить для Saga у стані `COMPENSATED` (оплату завершено після компенсації), то `PAYMENT.REFUND(inv.id, a)`; `saga.status := REFUNDED`; подія `InvestmentRefunded`.
 
@@ -1136,7 +1136,7 @@ erDiagram
     saga_status status "STARTED, AWAITING_PAYMENT, COMPENSATING, COMPENSATED, COMPLETED, REFUNDED"
     smallint attempts "кількість спроб платежу"
     timestamptz deadline_at
-    jsonb payload
+    jsonb payload "campaignId, investorId, amountMinor, shares, paymentId, paymentUrl, nextAttemptAt"
     timestamptz created_at
     timestamptz updated_at
     int version
@@ -1174,7 +1174,7 @@ erDiagram
 | `postings` | Проводки подвійного запису ([SRS-FUN-10](srs.md#srs-fun-10)) | `CHECK (amount_minor <> 0)`; відкладений тригер `CONSTRAINT TRIGGER ... DEFERRABLE INITIALLY DEFERRED` перевіряє `SUM(amount_minor) = 0` для кожного `entry_id` під час `COMMIT` ([SRS-NFR-REL-01](srs.md#srs-nfr-rel-01)) |
 | `escrow_tranches` | Транші ескроу ([SRS-FUN-11](srs.md#srs-fun-11), [SRS-FUN-12](srs.md#srs-fun-12)) | `UNIQUE (stage_id)`; `released_entry_id IS NOT NULL` тоді й лише тоді, коли `status = 'RELEASED'` |
 | `reservations` | Резерви під заявки ([SRS-FUN-14](srs.md#srs-fun-14)) | `UNIQUE (order_id)`; `CHECK (amount > 0)` |
-| `saga_instances` | Стан оркестрованої Saga ([SRS-NFR-REL-03](srs.md#srs-nfr-rel-03)) | `UNIQUE (business_key)` |
+| `saga_instances` | Стан оркестрованої Saga ([SRS-NFR-REL-03](srs.md#srs-nfr-rel-03)); `payload` містить дані інвестиції, платежу і час наступної спроби запиту платежу (IM-19) | `UNIQUE (business_key)` |
 | `processed_messages` | Idempotent Consumer ([SRS-NFR-REL-02](srs.md#srs-nfr-rel-02)) | PK `(consumer_group, message_id)` |
 | `idempotency_keys` | Відповіді на повторні HTTP-запити ([SRS-NFR-REL-07](srs.md#srs-nfr-rel-07)) | PK `(principal_id, idempotency_key)`; збіг ключа з іншим `request_hash` → HTTP 422 |
 | `ledger_outbox` | Transactional Outbox | — |
@@ -1295,7 +1295,7 @@ classDiagram
 
 ## 2.8. Інтеграційний аудит та висновок про готовність архітектури до реалізації
 
-Проведено перехресну звірку схем даних (2.7), контрактів API (2.5), сценаріїв прецедентів і алгоритмів (2.6). Під час першої звірки виявлено та усунено розбіжності IM-1–IM-5; під час специфікації прецедентів і топології маршрутів — IM-6–IM-9; під час реалізації (Розділ 3) — IM-10–IM-17.
+Проведено перехресну звірку схем даних (2.7), контрактів API (2.5), сценаріїв прецедентів і алгоритмів (2.6). Під час першої звірки виявлено та усунено розбіжності IM-1–IM-5; під час специфікації прецедентів і топології маршрутів — IM-6–IM-9; під час реалізації (Розділ 3) — IM-10–IM-19.
 
 | Код | Розбіжність | Артефакти | Виправлення |
 | --- | --- | --- | --- |
@@ -1316,29 +1316,5 @@ classDiagram
 | IM-15 | EF-01A описував затримки повторів платежу 2, 4, 8 с, тоді як алгоритм 2.6.5 після третьої невдалої спроби переходить до компенсації, тому затримка 8 с не впливає на результат | UC-01 ↔ алгоритм 2.6.5 | Компенсація виконується одразу після третьої невдалої спроби; EF-01A виправлено (затримки 2 і 4 с) |
 | IM-16 | Схема Ledger DB не мала рахунку-джерела для випуску часток: усі рахунки, крім `CLEARING`, не можуть мати від'ємного залишку, а `CLEARING` вимагав валюту, тому частки неможливо було зарахувати інвестору парою проводок; інваріант «сума проводок = 0» не розрізняв копійки й частки | БД ↔ SRS-FUN-10 ↔ UC-01 | Під час реалізації віхи M5.1 рахунок `CLEARING` дозволено вести в частках інструмента (`instrument_id` без `currency`): його від'ємний залишок дорівнює кількості випущених часток; доменна модель перевіряє суму проводок окремо для копійок і для часток |
 | IM-17 | Campaign Service споживає події Saga (`InvestmentFailed` повертає суму в залишок кампанії), але Campaign DB не мала таблиці `processed_messages`: повторна доставка події двічі повертала б суму. Крім того, контракт не містить операцій створення кампанії і зміни її стану (SRS-FUN-01, SRS-FUN-02), які потрібні вебінтерфейсу (M6.1) | БД ↔ SRS-NFR-REL-02; API ↔ SRS-FUN-01, SRS-FUN-02 | Під час реалізації віхи M5.2 таблицю `processed_messages` додано до Campaign DB. Створення кампанії і переходи стану реалізовано в прикладному сервісі з аудиторським журналом; REST-операції для них потребують доповнення `openapi.yaml` і погодження (відкрите питання до віхи M6.1) |
-
-### Production Readiness Report
-
-| Перевірка | Результат |
-| --- | --- |
-| Ідентифікатори: `uuid` у БД ↔ `string, format: uuid` в API | Відповідає |
-| Грошові суми: `bigint` у копійках ↔ `integer, format: int64` в API ↔ цілочисельні операції в алгоритмах | Відповідає |
-| Час: `timestamptz` ↔ `string, format: date-time` (RFC 3339, UTC) | Відповідає |
-| Статуси інвестиції, етапу, заявки, резерву: ENUM у БД ↔ `enum` в API ↔ присвоєння в алгоритмах | Відповідає після IM-1, IM-2, IM-9 |
-| Обмеження розмірів: `varchar(200)` ↔ `maxLength: 200`; `tranche_bp` ↔ `minimum: 1, maximum: 10000`; `Idempotency-Key` ↔ `varchar(64)` | Відповідає |
-| Кожна сутність, з якою працює алгоритм або сценарій прецедента, має таблицю зі збереженням | Відповідає після IM-5, IM-8 |
-| Кожна взаємодія на діаграмі C4 рівня 2 має контракт в `openapi.yaml` або опис каналу (API-WS-01) | Відповідає після IM-6 |
-| Кожна транзакція в алгоритмах і сценаріях змінює таблиці лише однієї бази | Відповідає після IM-7 |
-| Кожна операція API, що змінює гроші, має механізм ідемпотентності в БД | Відповідає: `investments (investor_id, idempotency_key)`, `idempotency_keys`, `reservations (order_id)` |
-| Кожен можливий результат алгоритму має відповідний код відповіді API | Відповідає: `REJECTED` → `400`/`422`, нестача залишку → `422`, недопустимий стан → `409`, недоступність залежності → `503` |
-| Критичні блокери (Showstoppers) | Відсутні |
-
-**Висновок.** Специфікації шару даних, контрактів API, сценаріїв прецедентів та алгоритмів критичних вузлів узгоджені за типами, розмірностями, статусами та механізмами ідемпотентності. Блокерів для переходу до реалізації (Розділ 3) не виявлено. Відкритими залишаються питання, що не впливають на контракти: вибір бібліотеки міграцій схем (Flyway або Liquibase) і поріг секціонування журнальних таблиць, які фіксуватимуться окремими ADR під час реалізації.
-
-## Висновки до розділу 2
-
-Обґрунтовано вибір подієво-керованої мікросервісної архітектури: межі сервісів проведено так, що кожен грошовий інваріант перевіряється однією локальною транзакцією, а міжсервісна узгодженість досягається патернами Saga, Transactional Outbox і Idempotent Consumer. Ціною рішення є кінцева узгодженість з вікном до 30 с і вища експлуатаційна складність, які компенсуються обмеженням синхронних викликів двома парами сервісів із тайм-аутом 2 с і Circuit Breaker, а також наскрізним трасуванням.
-
-Архітектуру описано на трьох рівнях моделі C4 з трасуванням до вимог SRS; спроєктовано контур безпеки з відповідністю OWASP API Security Top 10 (2023); формалізовано 9 зовнішніх і внутрішніх маршрутів API, канал WebSocket і три наскрізні потоки даних з мережевими обмеженнями. Специфікації прецедентів UC-01 і UC-02 описують реакцію сервера до рівня запитів SQL і Redis, а також відкати транзакцій і компенсації для 5 альтернативних і 8 виняткових потоків.
-
-Інтеграційний аудит усунув 9 розбіжностей між діаграмами, контрактами, схемами даних, сценаріями та алгоритмами; блокерів для реалізації не виявлено. Наступний етап — реалізація базових мікросервісів (Розділ 3), починаючи з рушія зведення заявок і Ledger & Escrow Service як компонентів із найвищими вимогами до продуктивності та узгодженості.
+| IM-18 | UC-01 і алгоритм 2.6.5 проводили інвестицію лише грошима (`ESCROW +a`, `CLEARING −a`), але не зараховували інвестору частки; без рахунку `SHARES` інвестор не може продати частки на вторинному ринку (UC-02, SRS-FUN-14) | UC-01 ↔ 2.6.5 ↔ UC-02 ↔ БД | Під час реалізації віхи M5.3 проводка інвестиції доповнена випуском часток: `SHARES` інвестора `+n`, кліринговий рахунок у частках кампанії `−n` (IM-16), де `n = a / share_price`; усі чотири проводки входять в одну операцію `INVESTMENT` |
+| IM-19 | Проєкт не визначав, де зберігаються дані, потрібні Saga після перезапуску (інвестор, кількість часток, адреса оплати, час наступної спроби), і як позначається «ручна перевірка» за розбіжності суми вебхука (2.4.5): у `saga_status` такого стану немає | 2.4.5 ↔ 2.6.5 ↔ БД | Під час реалізації віхи M5.3 ці дані записуються в `saga_instances.payload`; ручна перевірка позначається кроком `current_step = 'MANUAL_REVIEW'` без зміни `status`, і планувальник дедлайнів таку Saga пропускає |
