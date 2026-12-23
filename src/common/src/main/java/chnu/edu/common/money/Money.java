@@ -9,10 +9,8 @@ package chnu.edu.common.money;
  */
 public record Money(long amountMinor) implements Comparable<Money> {
 
-    public static final Money ZERO = new Money(0);
-
     public static Money ofMinor(long amountMinor) {
-        return amountMinor == 0 ? ZERO : new Money(amountMinor);
+        return new Money(amountMinor);
     }
 
     public Money plus(Money other) {

@@ -53,13 +53,13 @@ public final class UuidV7Generator {
             lastTimestamp++;
             counter = random.nextInt(COUNTER_SEED_BOUND);
         }
+
         if (lastTimestamp > TIMESTAMP_MAX || lastTimestamp < 0) {
             throw new IllegalStateException("Timestamp out of UUIDv7 range: " + lastTimestamp);
         }
 
-        long msb = (lastTimestamp << 16) | (0x7L << 12) | counter;
-        long lsb = (random.nextLong() & 0x3FFF_FFFF_FFFF_FFFFL) | 0x8000_0000_0000_0000L;
-        return new UUID(msb, lsb);
+        return new UUID((lastTimestamp << 16) | (0x7L << 12) | counter,
+                (random.nextLong() & 0x3FFF_FFFF_FFFF_FFFFL) | 0x8000_0000_0000_0000L);
     }
 
     /** Повертає Unix-час у мілісекундах, закодований в UUIDv7. */

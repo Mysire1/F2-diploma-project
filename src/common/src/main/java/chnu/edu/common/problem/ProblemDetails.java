@@ -29,6 +29,7 @@ public record ProblemDetails(
     public ProblemDetails {
         Objects.requireNonNull(type, "type");
         Objects.requireNonNull(title, "title");
+        // EXCEPTION handler
         if (status < 400 || status > 599) {
             throw new IllegalArgumentException("Problem status must be 4xx or 5xx, was " + status);
         }

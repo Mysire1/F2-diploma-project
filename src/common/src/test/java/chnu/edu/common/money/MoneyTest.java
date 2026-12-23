@@ -40,7 +40,7 @@ class MoneyTest {
         Money debit = Money.ofMinor(250_000);
         Money credit = debit.negate();
 
-        assertThat(debit.plus(credit)).isEqualTo(Money.ZERO);
+        assertThat(debit.plus(credit)).isEqualTo(Money.ofMinor(0));
         assertThat(debit.plus(credit).isZero()).isTrue();
     }
 
@@ -53,6 +53,6 @@ class MoneyTest {
         assertThat(large.isGreaterThanOrEqualTo(small)).isTrue();
         assertThat(small.isGreaterThanOrEqualTo(large)).isFalse();
         assertThat(large.isPositive()).isTrue();
-        assertThat(Money.ZERO.isPositive()).isFalse();
+        assertThat(Money.ofMinor(0).isPositive()).isFalse();
     }
 }
