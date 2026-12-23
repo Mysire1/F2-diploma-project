@@ -78,8 +78,25 @@ services:
       timeout: 3s
       retries: 10
 
+  campaign-db:
+    image: postgres:16.16-alpine
+    environment:
+      POSTGRES_DB: ${CAMPAIGN_DB_NAME:-campaign}
+      POSTGRES_USER: ${CAMPAIGN_DB_USER:-campaign}
+      POSTGRES_PASSWORD: ${CAMPAIGN_DB_PASSWORD:-change-me}
+    ports:
+      - "127.0.0.1:${CAMPAIGN_DB_PORT:-5435}:5432"
+    volumes:
+      - campaign-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
 volumes:
   kafka-data:
   redis-data:
   matching-db-data:
   ledger-db-data:
+  campaign-db-data:
