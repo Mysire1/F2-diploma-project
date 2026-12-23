@@ -18,7 +18,6 @@ import java.util.UUID;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
-/** Переходи автомата Saga інвестування за алгоритмом 2.6.5 і сценарієм UC-01. */
 class InvestmentSagaTest {
 
     private static final UUID SAGA = new UUID(1, 1);

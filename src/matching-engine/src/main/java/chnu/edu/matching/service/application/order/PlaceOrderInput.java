@@ -4,7 +4,6 @@ import chnu.edu.matching.OrderType;
 import chnu.edu.matching.Side;
 import java.util.UUID;
 
-/** Перевірені вхідні дані подання заявки; власник береться лише з claim {@code sub} (2.4.3). */
 public record PlaceOrderInput(
         UUID ownerId,
         UUID instrumentId,

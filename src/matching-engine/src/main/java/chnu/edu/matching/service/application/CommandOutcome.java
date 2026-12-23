@@ -7,10 +7,6 @@ import chnu.edu.matching.command.EngineCommand;
 import java.util.Optional;
 import java.util.UUID;
 
-/**
- * Результат застосування команди. Для {@code CancelOrder} містить стан заявки до скасування, щоб
- * відповідь API могла повернути повне представлення заявки.
- */
 public record CommandOutcome(
         UUID instrumentId,
         EngineCommand command,

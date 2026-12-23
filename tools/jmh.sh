@@ -1,9 +1,4 @@
 #!/usr/bin/env bash
-# Runs a module's JMH benchmarks and stores raw results with the environment description in
-# experiments/<date>-<name>/.
-# Usage: tools/jmh.sh <gradle-module> <experiment-name>
-#   tools/jmh.sh matching-core jmh-matching     (SRS-NFR-PERF-03)
-#   tools/jmh.sh scoring-service jmh-montecarlo (SRS-NFR-PERF-05)
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"

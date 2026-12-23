@@ -3,12 +3,6 @@ package chnu.edu.scoring.domain;
 import java.time.LocalDate;
 import java.util.Objects;
 
-/**
- * Вхідні дані бальної моделі (SRS-FUN-06): історія бізнесу ({@code foundedOn}), розмір (річна виручка),
- * галузь (КВЕД), погодний ризик регіону ({@code adverseWeatherProbabilityBp} — імовірність несприятливого
- * сезону в базисних пунктах), воєнний ризик регіону (частка замінованих угідь у базисних пунктах і відстань
- * до зони бойових дій у кілометрах).
- */
 public record BusinessProfile(
         LocalDate foundedOn,
         long annualRevenueMinor,

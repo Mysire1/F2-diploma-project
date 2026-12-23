@@ -21,11 +21,6 @@ import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-/**
- * Зберігає знімки книг у Matching Snapshot DB (таблиці 2.7.3 з доповненнями IM-11). Знімок розділу
- * записується однією транзакцією; зберігаються {@code keep} останніх знімків кожного розділу. Знімки
- * прив'язано до топіка журналу, тому книги іншого журналу не можуть бути відновлені помилково.
- */
 @Component
 public class JdbcSnapshotStore implements SnapshotStore {
 

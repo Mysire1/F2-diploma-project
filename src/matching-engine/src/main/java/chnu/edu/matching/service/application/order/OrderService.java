@@ -21,10 +21,6 @@ import java.util.Objects;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
-/**
- * Прикладний сервіс API рушія: подання заявки з резервуванням (DF-2, UC-02) і синхронне скасування.
- * Не залежить від Spring; транспортні деталі ізольовано портами.
- */
 public final class OrderService {
 
     private final LedgerReservations ledger;
@@ -42,11 +38,6 @@ public final class OrderService {
         this.cancelTimeout = Objects.requireNonNull(cancelTimeout, "cancelTimeout");
     }
 
-    /**
-     * UC-02, кроки 3–5: {@code orderId := UUIDv5(sub, Idempotency-Key)}, резерв у Ledger, запис команди
-     * в журнал. Повторний запит з тим самим ключем дає той самий {@code orderId}: Ledger повертає наявний
-     * резерв, а рушій відхиляє повторну команду.
-     */
     public OrderView place(PlaceOrderInput input) {
         validatePrice(input);
         UUID orderId = UuidV5.from(input.ownerId(), input.idempotencyKey());
@@ -74,7 +65,6 @@ public final class OrderService {
                 input.quantity(), input.quantity(), OrderStatus.NEW, submittedAt);
     }
 
-    /** AF-02B, кроки 2–4: скасування залишку активної заявки власника; резерв звільняється за подією. */
     public OrderView cancel(UUID ownerId, UUID instrumentId, UUID orderId) {
         CompletableFuture<CommandOutcome> applied = cancels.expect(orderId, ownerId);
         try {

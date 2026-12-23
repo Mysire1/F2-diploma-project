@@ -16,11 +16,6 @@ import org.springframework.security.oauth2.jwt.JwtException;
 import org.springframework.web.socket.WebSocketHandler;
 import org.springframework.web.socket.server.HandshakeInterceptor;
 
-/**
- * Автентифікація каналу API-WS-01 під час рукостискання: браузерний WebSocket не передає заголовок
- * {@code Authorization}, тому токен надходить у {@code Sec-WebSocket-Protocol: bearer, <token>} (2.5.1).
- * Перевіряються підпис, строк дії й роль {@code investor}; власник — claim {@code sub}.
- */
 public class TokenHandshakeInterceptor implements HandshakeInterceptor {
 
     static final String SUBPROTOCOL = "bearer";

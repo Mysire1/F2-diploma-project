@@ -1,12 +1,5 @@
 package chnu.edu.common.money;
 
-/**
- * Грошова сума в мінімальних одиницях валюти (копійках), SRS-NFR-DATA-01.
- *
- * <p>Сума може бути від'ємною: від'ємне значення відповідає кредитовій проводці.
- * Усі арифметичні операції виконуються через {@code Math.*Exact}, тому переповнення
- * {@code long} призводить до {@link ArithmeticException}, а не до мовчазного обрізання.
- */
 public record Money(long amountMinor) implements Comparable<Money> {
 
     public static Money ofMinor(long amountMinor) {

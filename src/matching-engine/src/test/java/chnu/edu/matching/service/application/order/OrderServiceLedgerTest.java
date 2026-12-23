@@ -47,7 +47,6 @@ import org.junit.jupiter.api.Test;
 import org.springframework.web.client.HttpServerErrorException;
 import org.springframework.web.client.ResourceAccessException;
 
-/** UC-02: резервування в Ledger, компенсації EF-02A/EF-02B і Circuit Breaker (SRS-NFR-REL-06) на WireMock. */
 class OrderServiceLedgerTest {
 
     private static final UUID OWNER = UUID.fromString("0190a6f2-aaaa-7000-8000-000000000001");

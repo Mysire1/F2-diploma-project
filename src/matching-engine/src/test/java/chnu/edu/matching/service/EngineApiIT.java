@@ -68,10 +68,6 @@ import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.client.standard.StandardWebSocketClient;
 import org.springframework.web.socket.handler.TextWebSocketHandler;
 
-/**
- * Наскрізна перевірка API рушія (UC-02): REST з JWT RS256, резервування в Ledger (WireMock), журнал і
- * зведення в Kafka, звільнення резерву за подією скасування, канал API-WS-01 і відповідність контракту.
- */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class EngineApiIT {
 
@@ -317,7 +313,6 @@ class EngineApiIT {
         }
     }
 
-    /** Клієнт WebSocket, що накопичує отримані повідомлення. */
     private static final class Client extends TextWebSocketHandler {
         private final BlockingQueue<JsonNode> messages = new LinkedBlockingQueue<>();
         private final CompletableFuture<CloseStatus> closed = new CompletableFuture<>();

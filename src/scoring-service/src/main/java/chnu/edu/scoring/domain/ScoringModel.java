@@ -6,13 +6,8 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
-/**
- * Бальна модель рейтингу бізнесу (SRS-FUN-06, 2.6.7): зважена сума балів факторів. Ваги задаються в
- * базисних пунктах і в сумі дорівнюють 10 000, тому рейтинг лежить у межах від 0 до 10 000.
- */
 public final class ScoringModel {
 
-    /** Фактор з вагою в базисних пунктах. */
     public record Weighted(RiskFactor factor, int weightBp) {
     }
 
@@ -26,7 +21,6 @@ public final class ScoringModel {
         }
     }
 
-    /** Модель з параметрами за замовчуванням з підрозділу 2.6.7. */
     public static ScoringModel defaults() {
         return new ScoringModel(List.of(
                 new Weighted(new Factors.History(5), 1_500),

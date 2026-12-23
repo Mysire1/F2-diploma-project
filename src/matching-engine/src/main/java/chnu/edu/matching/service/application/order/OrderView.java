@@ -6,7 +6,6 @@ import chnu.edu.matching.Side;
 import java.time.Instant;
 import java.util.UUID;
 
-/** Представлення заявки, що відповідає схемі {@code Order} контракту {@code openapi.yaml}. */
 public record OrderView(
         UUID id,
         UUID instrumentId,

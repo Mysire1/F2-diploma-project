@@ -4,23 +4,10 @@ import java.util.Arrays;
 import java.util.Objects;
 import java.util.SplittableRandom;
 
-/**
- * Моделювання дохідності кампанії методом Монте-Карло (SRS-FUN-07, 2.6.7).
- *
- * <p>У кожному сценарії обсяг продукції й ціна реалізації — незалежні нормальні величини з математичними
- * сподіваннями 1 (відносно плану) і стандартними відхиленнями {@code volumeVolatilityBp},
- * {@code priceVolatilityBp}, обмежені знизу нулем. Множник повернення
- * {@code M = (1 + targetReturn) × обсяг × ціна}, обмежений зверху {@code returnCapBp}; з імовірністю
- * невиконання контракту (з рейтингу) інвестор отримує лише {@code recoveryRateBp} вкладеної суми.
- * Дохідність сценарію — {@code M − 1}. Генератор {@link SplittableRandom} з фіксованим seed робить результат
- * відтворюваним. Обчислення не стосуються грошових сум, тому використовують {@code double}; результати
- * округлюються до базисних пунктів.
- */
 public final class ReturnSimulation {
 
     public static final int DEFAULT_SCENARIOS = 10_000;
 
-    /** Параметри контракту і ризику; частки й волатильності — у базисних пунктах. */
     public record Parameters(
             int targetReturnBp,
             int returnCapBp,
@@ -38,10 +25,6 @@ public final class ReturnSimulation {
         }
     }
 
-    /**
-     * Результат: очікувана дохідність, імовірність збитку і Value at Risk з довірчим рівнем 95 %
-     * (втрата 5-го перцентиля дохідності; 0, якщо 5-й перцентиль не від'ємний), усе в базисних пунктах.
-     */
     public record Result(int scenarios, int expectedReturnBp, int lossProbabilityBp, int valueAtRisk95Bp) {
     }
 
