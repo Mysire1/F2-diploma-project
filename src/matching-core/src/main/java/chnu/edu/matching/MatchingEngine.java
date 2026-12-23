@@ -1,0 +1,35 @@
+package chnu.edu.matching;
+
+import chnu.edu.matching.command.CancelOrder;
+import chnu.edu.matching.command.EngineCommand;
+import chnu.edu.matching.command.PlaceOrder;
+import chnu.edu.matching.event.OrderRejected;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Optional;
+import java.util.UUID;
+
+public final class MatchingEngine {
+
+    private final Map<UUID, OrderBook> books = new HashMap<>();
+
+    public MatchResult handle(UUID instrumentId, EngineCommand command) {
+        Objects.requireNonNull(instrumentId, "instrumentId");
+        Objects.requireNonNull(command, "command");
+        return switch (command) {
+            case PlaceOrder place -> books.computeIfAbsent(instrumentId, OrderBook::new).place(place);
+            case CancelOrder cancel -> {
+                OrderBook book = books.get(instrumentId);
+                yield book != null ? book.cancel(cancel) : new MatchResult(cancel.orderId(), OrderStatus.REJECTED,
+                        0, 0, List.of(new OrderRejected(instrumentId, cancel.orderId(), cancel.ownerId(),
+                                OrderRejected.Reason.ORDER_NOT_FOUND)));
+            }
+        };
+    }
+
+    public Optional<OrderBook> book(UUID instrumentId) {
+        return Optional.ofNullable(books.get(instrumentId));
+    }
+}
