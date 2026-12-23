@@ -1,11 +1,18 @@
 package chnu.edu.matching.service.application;
 
 import chnu.edu.matching.BookSnapshot;
+import chnu.edu.matching.KnownOrder;
 import chnu.edu.matching.MatchResult;
 import chnu.edu.matching.MatchingEngine;
+import chnu.edu.matching.OrderBook;
+import chnu.edu.matching.PriceLevel;
+import chnu.edu.matching.RestingOrder;
+import chnu.edu.matching.Side;
+import chnu.edu.matching.command.CancelOrder;
 import chnu.edu.matching.command.EngineCommand;
 import chnu.edu.matching.command.PlaceOrder;
 import chnu.edu.matching.service.application.port.EventPublisher;
+import chnu.edu.matching.service.application.port.ProcessedCommandListener;
 import chnu.edu.matching.service.application.port.SnapshotStore;
 import java.time.Clock;
 import java.time.Duration;
@@ -18,6 +25,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.UUID;
 
 /**
@@ -39,6 +47,8 @@ public final class CommandProcessor {
     private final Duration snapshotInterval;
     private final Duration deduplicationWindow;
     private final Map<Integer, PartitionState> partitions = new HashMap<>();
+    private final List<ProcessedCommandListener> listeners = new CopyOnWriteArrayList<>();
+    private final System.Logger log = System.getLogger(CommandProcessor.class.getName());
 
     public CommandProcessor(MatchingEngine engine, SnapshotStore snapshots, EventPublisher publisher, Clock clock,
                             int snapshotEveryCommands, Duration snapshotInterval, Duration deduplicationWindow) {
@@ -90,6 +100,13 @@ public final class CommandProcessor {
         }
         snapshotIfDue(partition, state);
 
+        Optional<RestingOrder> before = Optional.empty();
+        Optional<KnownOrder> known = Optional.empty();
+        if (command instanceof CancelOrder cancel) {
+            Optional<OrderBook> book = engine.book(instrumentId);
+            before = book.flatMap(b -> b.restingOrder(cancel.orderId()));
+            known = book.flatMap(b -> b.knownOrder(cancel.orderId()));
+        }
         MatchResult result = engine.handle(instrumentId, command);
         if (engine.book(instrumentId).isPresent()) {
             state.instruments.add(instrumentId);
@@ -103,6 +120,7 @@ public final class CommandProcessor {
 
         if (offset >= state.replayUntil) {
             publisher.publish(result.events());
+            notifyListeners(new CommandOutcome(instrumentId, command, result, before, known));
         }
     }
 
@@ -128,6 +146,33 @@ public final class CommandProcessor {
 
     public synchronized Optional<Long> lastOffset(int partition) {
         return Optional.ofNullable(partitions.get(partition)).map(state -> state.lastOffset);
+    }
+
+    /** Реєструє спостерігача команд, застосованих у режимі реального часу. */
+    public void addListener(ProcessedCommandListener listener) {
+        listeners.add(Objects.requireNonNull(listener, "listener"));
+    }
+
+    public synchronized List<RestingOrder> activeOrders(UUID instrumentId, UUID ownerId) {
+        return engine.book(instrumentId).map(book -> book.ordersOf(ownerId)).orElse(List.of());
+    }
+
+    public synchronized Optional<RestingOrder> restingOrder(UUID instrumentId, UUID orderId) {
+        return engine.book(instrumentId).flatMap(book -> book.restingOrder(orderId));
+    }
+
+    public synchronized List<PriceLevel> depth(UUID instrumentId, Side side, int levels) {
+        return engine.book(instrumentId).map(book -> book.depth(side, levels)).orElse(List.of());
+    }
+
+    private void notifyListeners(CommandOutcome outcome) {
+        for (ProcessedCommandListener listener : listeners) {
+            try {
+                listener.onProcessed(outcome);
+            } catch (RuntimeException e) {
+                log.log(System.Logger.Level.WARNING, "Listener failed: " + e.getClass().getSimpleName());
+            }
+        }
     }
 
     private void snapshotIfDue(int partition, PartitionState state) {

@@ -8,6 +8,11 @@ dependencies {
     implementation libs.spring.boot.starter.web
     implementation libs.spring.boot.starter.actuator
     implementation libs.spring.boot.starter.validation
+    implementation libs.spring.boot.starter.security
+    implementation libs.spring.boot.starter.oauth2.resource.server
+    implementation libs.spring.boot.starter.oauth2.client
+    implementation libs.spring.boot.starter.websocket
+    implementation libs.resilience4j.spring.boot3
     implementation libs.spring.boot.starter.jdbc
     implementation libs.spring.kafka
     implementation libs.flyway.core
@@ -22,10 +27,17 @@ dependencies {
     testImplementation libs.testcontainers.kafka
     testImplementation libs.testcontainers.postgresql
     testImplementation libs.archunit.junit5
+    testImplementation libs.spring.security.test
+    testImplementation libs.wiremock.standalone
+    testImplementation libs.swagger.request.validator.core
 }
 
 tasks.named('jar') {
     enabled = false
+}
+
+tasks.withType(Test).configureEach {
+    systemProperty 'openapi.spec', rootProject.file('docs/api/openapi.yaml').absolutePath
 }
 
 tasks.named('test') {

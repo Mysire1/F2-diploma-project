@@ -6,6 +6,7 @@ spring:
       fail-on-unknown-properties: true
     serialization:
       write-dates-as-timestamps: false
+    default-property-inclusion: non_null
   threads:
     virtual:
       enabled: true
@@ -15,6 +16,18 @@ spring:
     password: ${MATCHING_DB_PASSWORD:change-me}
   flyway:
     enabled: true
+  security:
+    oauth2:
+      client:
+        registration:
+          ledger:
+            provider: keycloak
+            client-id: ${MATCHING_CLIENT_ID:matching-engine}
+            client-secret: ${MATCHING_CLIENT_SECRET:change-me}
+            authorization-grant-type: client_credentials
+        provider:
+          keycloak:
+            token-uri: ${KEYCLOAK_ISSUER:http://localhost:8180/realms/crowdinvest}/protocol/openid-connect/token
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
     consumer:
@@ -49,6 +62,9 @@ management:
     health:
       probes:
         enabled: true
+      group:
+        readiness:
+          include: readinessState,matchingEngine
 
 logging:
   structured:
@@ -67,3 +83,17 @@ matching:
     every-commands: 1000
     interval: 30s
     keep: 3
+  release:
+    group-id: matching-engine-reservation-release
+  ledger:
+    base-url: ${LEDGER_BASE_URL:http://localhost:8081}
+    retry-base-delay: 1s
+    client-registration: ledger
+  api:
+    cancel-timeout: 2s
+    retry-after-seconds: 5
+  security:
+    issuer: ${KEYCLOAK_ISSUER:http://localhost:8180/realms/crowdinvest}
+    audience: ${JWT_AUDIENCE:matching-engine}
+    public-key-location: ${JWT_PUBLIC_KEY_LOCATION:}
+    allowed-origin: ${WEB_UI_ORIGIN:https://app.crowdinvest.local}
