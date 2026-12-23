@@ -438,13 +438,13 @@ flowchart TB
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | API-REQ-01 | `POST` | `/api/v1/campaigns/{campaignId}/investments` | path `campaignId: uuid`; header `Idempotency-Key: string(16..64)`; body `CreateInvestmentRequest {amountMinor: int64, 100000..100000000}` | Створити інвестицію, зарезервувати суму, запустити Saga (`createInvestment`) | Campaign Service | investor | 201, 400, 401, 403, 404, 409, 413, 422, 429, 500, 503 |
 | API-REQ-02 | `GET` | `/api/v1/investments` | query `limit: int32 (1..100, 20)`, `cursor: string(≤128)`, `status: InvestmentStatus` | Список власних інвестицій із курсорною пагінацією (`listMyInvestments`) | Campaign Service | investor | 200, 400, 401, 403, 429, 500 |
-| API-REQ-03 | `GET` | `/api/v1/investments/{investmentId}` | path `investmentId: uuid` | Отримати інвестицію (`getInvestment`) | Campaign Service | investor (власна), admin | 200, 401, 403, 404, 429, 500 |
+| API-REQ-03 | `GET` | `/api/v1/investments/{investmentId}` | path `investmentId: uuid` | Отримати інвестицію (`getInvestment`) | Campaign Service | investor (власна), admin | 200, 400, 401, 403, 404, 429, 500 |
 | API-REQ-04 | `PUT` | `/api/v1/campaigns/{campaignId}/stages/{stageId}/decision` | path `campaignId: uuid`, `stageId: uuid`; body `StageDecisionRequest {decision: APPROVED/REJECTED, comment: string(≤500)}` | Рішення щодо етапу робіт (`decideStage`) | Campaign Service | verifier (призначений) | 200, 400, 401, 403, 404, 409, 413, 429, 500 |
-| API-REQ-05 | `POST` | `/api/v1/instruments/{instrumentId}/orders` | path `instrumentId: uuid`; header `Idempotency-Key`; body `PlaceOrderRequest {side: BUY/SELL, type: LIMIT/MARKET, priceMinor: int64, quantity: int64 (1..1000000)}` | Подати заявку на вторинному ринку (`placeOrder`) | Matching Engine Service | investor | 202, 400, 401, 403, 404, 413, 422, 429, 500, 503 |
-| API-REQ-06 | `DELETE` | `/api/v1/instruments/{instrumentId}/orders/{orderId}` | path `instrumentId: uuid`, `orderId: uuid` | Скасувати активну заявку (`cancelOrder`) | Matching Engine Service | investor (власник) | 200, 401, 403, 404, 409, 429, 500 |
+| API-REQ-05 | `POST` | `/api/v1/instruments/{instrumentId}/orders` | path `instrumentId: uuid`; header `Idempotency-Key`; body `PlaceOrderRequest {side: BUY/SELL, type: LIMIT/MARKET, priceMinor: int64 (обов'язкова для LIMIT і MARKET BUY), quantity: int64 (1..1000000)}` | Подати заявку на вторинному ринку (`placeOrder`) | Matching Engine Service | investor | 202, 400, 401, 403, 404, 413, 422, 429, 500, 503 |
+| API-REQ-06 | `DELETE` | `/api/v1/instruments/{instrumentId}/orders/{orderId}` | path `instrumentId: uuid`, `orderId: uuid` | Скасувати активну заявку (`cancelOrder`) | Matching Engine Service | investor (власник) | 200, 400, 401, 403, 404, 409, 429, 500 |
 | API-REQ-07 | `POST` | `/api/v1/webhooks/payments` | header `X-Signature: hex(64)`, `X-Timestamp: int64`; body `PaymentWebhookEvent {eventId: uuid, paymentId: string(≤64), investmentId: uuid, status: SUCCEEDED/FAILED, amountMinor: int64, occurredAt: date-time}` | Прийняти статус платежу від провайдера (`handlePaymentWebhook`) | Ledger & Escrow Service | — (підпис HMAC) | 204, 400, 401, 413, 500, 503 |
 | API-INT-01 | `POST` | `/internal/v1/reservations` | body `CreateReservationRequest {orderId: uuid, ownerId: uuid, instrumentId: uuid, side: BUY/SELL, amount: int64}` | Зарезервувати кошти або частки під заявку (`createReservation`) | Ledger & Escrow Service | service | 200, 201, 400, 401, 403, 413, 422, 500, 503 |
-| API-INT-02 | `DELETE` | `/internal/v1/reservations/{orderId}` | path `orderId: uuid` | Звільнити резерв заявки (`releaseReservation`) | Ledger & Escrow Service | service | 200, 401, 403, 404, 409, 500 |
+| API-INT-02 | `DELETE` | `/internal/v1/reservations/{orderId}` | path `orderId: uuid` | Звільнити резерв заявки (`releaseReservation`) | Ledger & Escrow Service | service | 200, 400, 401, 403, 404, 409, 500 |
 
 Канал, що не описується OpenAPI 3.0:
 
@@ -756,10 +756,10 @@ flowchart TB
 
 **Вихідні дані:** статус заявки, множина угод `T`, невиконаний залишок `rem`.
 
-1. Якщо `o.q ≤ 0 OR (o.type = LIMIT AND o.p ≤ 0)`, то `status := REJECTED`; перейти до кроку 8.
+1. Якщо `o.q ≤ 0 OR (o.type = LIMIT AND o.p ≤ 0)`, то `status := REJECTED`; перейти до кроку 8. Для ринкової заявки `o.p ≥ 0`: `0` — без обмеження ціни, `o.p > 0` — гранична ціна захисту (IM-12).
 2. `rem := o.q`; `T := ∅`; `k := 1`; `stp := false`.
 3. Поки `rem > 0 AND k ≤ m`:
-   1. Якщо `o.type = LIMIT AND ((o.side = BUY AND o.p < L[k].price) OR (o.side = SELL AND o.p > L[k].price))`, то вийти з циклу.
+   1. Якщо `(o.type = LIMIT OR o.p > 0) AND ((o.side = BUY AND o.p < L[k].price) OR (o.side = SELL AND o.p > L[k].price))`, то вийти з циклу (для ринкової заявки `o.p` — гранична ціна захисту, IM-12).
    2. `j := 1`.
    3. Поки `rem > 0 AND j ≤ n_k`:
       1. Якщо `Q[k][j].ownerId = o.ownerId`, то `stp := true` (Self-Trade Prevention) і перейти до кроку 4.
@@ -781,7 +781,7 @@ flowchart TD
   A2 -- Ні --> A4["rem := o.q; T := ∅; k := 1; stp := false"]
   A4 --> A5{"rem > 0 AND k ≤ m"}
   A5 -- Ні --> A16
-  A5 -- Так --> A6{"o.type = LIMIT AND ((o.side = BUY AND o.p < L[k].price) OR (o.side = SELL AND o.p > L[k].price))"}
+  A5 -- Так --> A6{"(o.type = LIMIT OR o.p > 0) AND ((o.side = BUY AND o.p < L[k].price) OR (o.side = SELL AND o.p > L[k].price))"}
   A6 -- Так --> A16
   A6 -- Ні --> A7["j := 1"]
   A7 --> A8{"rem > 0 AND j ≤ n_k"}
@@ -1269,7 +1269,7 @@ classDiagram
 
 ## 2.8. Інтеграційний аудит та висновок про готовність архітектури до реалізації
 
-Проведено перехресну звірку схем даних (2.7), контрактів API (2.5), сценаріїв прецедентів і алгоритмів (2.6). Під час першої звірки виявлено та усунено розбіжності IM-1–IM-5; під час специфікації прецедентів і топології маршрутів — IM-6–IM-9; під час реалізації (Розділ 3) — IM-10–IM-11.
+Проведено перехресну звірку схем даних (2.7), контрактів API (2.5), сценаріїв прецедентів і алгоритмів (2.6). Під час першої звірки виявлено та усунено розбіжності IM-1–IM-5; під час специфікації прецедентів і топології маршрутів — IM-6–IM-9; під час реалізації (Розділ 3) — IM-10–IM-13.
 
 | Код | Розбіжність | Артефакти | Виправлення |
 | --- | --- | --- | --- |
@@ -1284,6 +1284,8 @@ classDiagram
 | IM-9 | При надходженні оплати після строку `τ` алгоритм 2.6.5 компенсував резерв, а списані кошти залишалися в провайдера | UC ↔ алгоритм ↔ БД | Додано запит статусу платежу на дедлайні, автоматичне повернення коштів (крок 10) і статус `REFUNDED` у `saga_status` |
 | IM-10 | Self-Trade Prevention в алгоритмі 2.6.4 пропускала заявку того самого власника і ставила залишок вхідної заявки в книгу, через що книга могла стати схрещеною (`best_bid ≥ best_ask`) між заявками одного власника; це суперечило інваріанту рушія і стакану API-WS-01 | алгоритм ↔ інваріанти рушія | Під час реалізації рушія (віха M4.2) змінено режим Self-Trade Prevention: зведення припиняється, а залишок вхідної заявки скасовується (`stp := true`, крок 5); додано причину скасування `SELF_TRADE_PREVENTION` |
 | IM-11 | Знімок книги (2.7.3) містив лише активні заявки й offset без розділу та топіка журналу: після перезапуску губилися ідентифікатори виконаних заявок (повтор з тим самим `Idempotency-Key` приймався як нова заявка), початкова кількість заявки (результат скасування після відновлення відрізнявся) і не було відомо, з якого розділу дочитувати журнал; знімки різних журналів в одній базі могли бути відновлені помилково | БД ↔ алгоритм ↔ UC-02 (EF-02D) | Під час реалізації віхи M4.3 додано `journal_topic`, `journal_partition`, `snapshot_orders.quantity` і таблицю `snapshot_known_orders` з вікном 24 год; знімок робиться для всіх книг розділу одночасно ([ADR-002](adr/0002-matching-journal-exactly-once.md)) |
+| IM-12 | Для ринкової заявки на купівлю контракт не передавав ціну, тому сума резерву `amount = ціна × кількість` для `POST /internal/v1/reservations` була невизначеною (SRS-FUN-14) | API ↔ алгоритм ↔ SRS-FUN-14 | Під час реалізації віхи M4.4 поле `priceMinor` для `MARKET BUY` стало обов'язковою граничною ціною захисту: вона визначає резерв, а алгоритм 2.6.4 не виконує угод гірше за неї (крок 3.1); залишок скасовується, різниця ціни повертається під час розрахунку (UC-02, крок 7) |
+| IM-13 | Операції з ідентифікатором у шляху (`getInvestment`, `cancelOrder`, `releaseReservation`) не мали відповіді 400, хоча некоректний UUID у шляху повинен повертати 400 у форматі Problem Details ([SRS-NFR-SEC-05](srs.md#srs-nfr-sec-05)) | API ↔ SRS-NFR-SEC-05 | Виявлено контрактним тестом віхи M4.4; відповідь `400` додано в `openapi.yaml` і таблицю 2.5.1 |
 
 ### Production Readiness Report
 

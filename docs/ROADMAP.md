@@ -52,7 +52,7 @@
 - **DoD:** тест відновлення зелений; час відновлення записано в `experiments/`.
 - **Записка:** 3.2 (продовження): журналювання, знімки, відновлення.
 
-### [ ] M4.4. Сервіс рушія: API, резервування, WebSocket
+### [x] M4.4. Сервіс рушія: API, резервування, WebSocket
 
 - `matching-engine`: `POST /api/v1/instruments/{instrumentId}/orders`, `DELETE .../orders/{orderId}` точно за `openapi.yaml` (202, 404 для чужої заявки, 422, 503 з `Retry-After`).
 - `orderId := UUIDv5(sub, Idempotency-Key)`; `ownerId := sub`.
