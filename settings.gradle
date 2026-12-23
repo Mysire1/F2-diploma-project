@@ -24,3 +24,9 @@ project(':scoring-service').projectDir = file('src/scoring-service')
 
 include ':campaign-service'
 project(':campaign-service').projectDir = file('src/campaign-service')
+
+include ':psp-stub'
+project(':psp-stub').projectDir = file('deploy/psp-stub')
+
+include ':system-tests'
+project(':system-tests').projectDir = file('src/system-tests')
