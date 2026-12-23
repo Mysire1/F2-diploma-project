@@ -244,7 +244,8 @@ public final class OrderBook {
         Order sell = incoming.side() == Side.BUY ? resting : incoming;
         long sequence = ++lastSequence;
         return new TradeExecuted(instrumentId, UuidV5.from(instrumentId, "trade:" + sequence),
-                buy.orderId(), sell.orderId(), buy.ownerId(), sell.ownerId(), priceMinor, qty, sequence);
+                buy.orderId(), sell.orderId(), buy.ownerId(), sell.ownerId(), priceMinor, buy.priceMinor(), qty,
+                sequence);
     }
 
     private MatchResult rejected(UUID orderId, UUID ownerId, OrderRejected.Reason reason) {

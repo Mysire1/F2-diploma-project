@@ -10,6 +10,7 @@ public record TradeExecuted(
         UUID buyerId,
         UUID sellerId,
         long priceMinor,
+        long buyPriceMinor,
         long quantity,
         long sequence) implements EngineEvent {
 }

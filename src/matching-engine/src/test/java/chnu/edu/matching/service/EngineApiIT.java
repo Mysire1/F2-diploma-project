@@ -183,8 +183,9 @@ class EngineApiIT {
         ResponseEntity<String> again = call(HttpMethod.DELETE, orders() + "/" + sellOrder, ALICE, null, null);
         assertThat(again.getStatusCode().value()).isEqualTo(409);
 
-        JournalHarness.await(TIMEOUT, () -> !LEDGER.findAll(
-                deleteRequestedFor(urlEqualTo("/internal/v1/reservations/" + sellOrder))).isEmpty());
+        Thread.sleep(1_000);
+        assertThat(LEDGER.findAll(deleteRequestedFor(urlEqualTo("/internal/v1/reservations/" + sellOrder))))
+                .as("the remainder is released by Ledger from the event stream (IM-20)").isEmpty();
         alice.close();
         bob.close();
     }

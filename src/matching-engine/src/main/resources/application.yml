@@ -35,6 +35,9 @@ spring:
       auto-offset-reset: earliest
       enable-auto-commit: false
       isolation-level: read_committed
+      properties:
+        session.timeout.ms: 10000
+        heartbeat.interval.ms: 3000
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
       value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
     producer:
@@ -84,6 +87,7 @@ matching:
     interval: 30s
     keep: 3
   release:
+    enabled: false
     group-id: matching-engine-reservation-release
   ledger:
     base-url: ${LEDGER_BASE_URL:http://localhost:8081}
