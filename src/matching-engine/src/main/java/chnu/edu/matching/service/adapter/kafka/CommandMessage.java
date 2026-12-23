@@ -1,4 +1,4 @@
-package chnu.edu.matching.service.adapter.in.kafka;
+package chnu.edu.matching.service.adapter.kafka;
 
 import chnu.edu.matching.OrderType;
 import chnu.edu.matching.Side;

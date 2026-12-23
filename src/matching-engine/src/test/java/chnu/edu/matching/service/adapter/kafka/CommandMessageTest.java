@@ -1,4 +1,4 @@
-package chnu.edu.matching.service.adapter.in.kafka;
+package chnu.edu.matching.service.adapter.kafka;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;

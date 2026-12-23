@@ -1,6 +1,7 @@
 package chnu.edu.matching.service.adapter.in.kafka;
 
 import chnu.edu.matching.command.EngineCommand;
+import chnu.edu.matching.service.adapter.kafka.CommandMessage;
 import chnu.edu.matching.service.application.CommandProcessor;
 import chnu.edu.matching.service.config.MatchingProperties;
 import com.fasterxml.jackson.core.JsonProcessingException;
