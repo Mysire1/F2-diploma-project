@@ -9,11 +9,14 @@ import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.core.MethodParameter;
+import org.springframework.dao.DataAccessResourceFailureException;
+import org.springframework.dao.TransientDataAccessException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.security.access.AccessDeniedException;
+import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingRequestHeaderException;
@@ -71,8 +74,9 @@ public class ApiExceptionHandler {
         };
     }
 
-    @ExceptionHandler(ServiceUnavailableException.class)
-    ResponseEntity<ProblemDetails> unavailable(ServiceUnavailableException e, HttpServletRequest request) {
+    @ExceptionHandler({ServiceUnavailableException.class, DataAccessResourceFailureException.class,
+        TransientDataAccessException.class, CannotCreateTransactionException.class})
+    ResponseEntity<ProblemDetails> unavailable(Exception e, HttpServletRequest request) {
         HttpHeaders headers = new HttpHeaders();
         headers.set(HttpHeaders.RETRY_AFTER, "30");
         return problems.entity(request, HttpStatus.SERVICE_UNAVAILABLE, "service-unavailable",

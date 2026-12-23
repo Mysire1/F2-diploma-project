@@ -3,12 +3,14 @@ package chnu.edu.ledger.adapter.in.web;
 import chnu.edu.common.problem.ProblemDetails;
 import chnu.edu.common.problem.ProblemDetails.FieldError;
 import chnu.edu.ledger.application.InsufficientFundsException;
+import chnu.edu.ledger.application.PaymentUnavailableException;
 import chnu.edu.ledger.application.ReservationConflictException;
 import chnu.edu.ledger.application.ReservationNotFoundException;
 import jakarta.servlet.http.HttpServletRequest;
 import java.util.List;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.dao.TransientDataAccessException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -18,6 +20,7 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingRequestHeaderException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
@@ -42,7 +45,7 @@ public class ApiExceptionHandler {
     }
 
     @ExceptionHandler({HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class,
-        HttpMediaTypeNotSupportedException.class})
+        HttpMediaTypeNotSupportedException.class, MissingRequestHeaderException.class})
     ResponseEntity<ProblemDetails> malformed(Exception e, HttpServletRequest request) {
         return entity(request, HttpStatus.BAD_REQUEST, "validation-error", "Некоректний запит", List.of());
     }
@@ -68,7 +71,8 @@ public class ApiExceptionHandler {
         return entity(request, HttpStatus.CONFLICT, "reservation-consumed", "Резерв уже використано", List.of());
     }
 
-    @ExceptionHandler({CannotCreateTransactionException.class, TransientDataAccessException.class})
+    @ExceptionHandler({CannotCreateTransactionException.class, TransientDataAccessException.class,
+        DataAccessResourceFailureException.class, PaymentUnavailableException.class})
     ResponseEntity<ProblemDetails> unavailable(Exception e, HttpServletRequest request) {
         HttpHeaders headers = new HttpHeaders();
         headers.set(HttpHeaders.RETRY_AFTER, "5");

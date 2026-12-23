@@ -6,6 +6,7 @@ import chnu.edu.ledger.application.port.LedgerRepository;
 import chnu.edu.ledger.domain.Account;
 import chnu.edu.ledger.domain.AccountType;
 import chnu.edu.ledger.domain.JournalEntry;
+import chnu.edu.ledger.domain.OwnerType;
 import chnu.edu.ledger.domain.Posting;
 import chnu.edu.ledger.domain.Reservation;
 import java.time.Clock;
@@ -41,7 +42,7 @@ class JpaLedgerAdapter implements LedgerRepository {
 
     @Override
     public Optional<Account> lockAccount(UUID ownerId, AccountType type, UUID instrumentId) {
-        Optional<AccountEntity> entity = type.holdsShares()
+        Optional<AccountEntity> entity = instrumentId != null
                 ? accounts.lockShares(ownerId, type, instrumentId)
                 : accounts.lockMoney(ownerId, type, CURRENCY);
         return entity.map(JpaLedgerAdapter::toDomain);
@@ -49,8 +50,13 @@ class JpaLedgerAdapter implements LedgerRepository {
 
     @Override
     public Account lockOrCreateAccount(UUID ownerId, AccountType type, UUID instrumentId) {
-        accounts.insertIfAbsent(ids.next(), ownerId, type.name(), type.holdsShares() ? instrumentId : null,
-                type.holdsShares() ? null : CURRENCY);
+        return lockOrCreateAccount(ownerId, OwnerType.INVESTOR, type, instrumentId);
+    }
+
+    @Override
+    public Account lockOrCreateAccount(UUID ownerId, OwnerType ownerType, AccountType type, UUID instrumentId) {
+        accounts.insertIfAbsent(ids.next(), ownerId, ownerType.name(), type.name(), instrumentId,
+                instrumentId == null ? CURRENCY : null);
         return lockAccount(ownerId, type, instrumentId).orElseThrow();
     }
 

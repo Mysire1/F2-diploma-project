@@ -26,6 +26,15 @@ spring:
       ddl-auto: none
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    consumer:
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      isolation-level: read_committed
+      properties:
+        session.timeout.ms: 10000
+        heartbeat.interval.ms: 3000
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
     producer:
       acks: all
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
@@ -59,6 +68,14 @@ logging:
 ledger:
   topics:
     events: ledger.events
+    campaign-events: campaign.events
+  payment:
+    base-url: ${PSP_BASE_URL:http://localhost:8090}
+    api-key: ${PSP_API_KEY:change-me-psp-key}
+    webhook-secret: ${PSP_WEBHOOK_SECRET:change-me-webhook-secret}
+    webhook-tolerance: 300s
+  saga:
+    payment-deadline: ${SAGA_PAYMENT_DEADLINE:15m}
   security:
     issuer: ${KEYCLOAK_ISSUER:http://localhost:8180/realms/crowdinvest}
     audience: ${JWT_AUDIENCE:ledger-service}

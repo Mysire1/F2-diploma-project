@@ -32,11 +32,12 @@ final class Repositories {
 
         @Modifying
         @Query(value = "INSERT INTO accounts (id, owner_id, owner_type, account_type, instrument_id, currency,"
-                + " balance_minor, created_at, version) VALUES (:id, :owner, 'INVESTOR', CAST(:type AS account_type),"
-                + " :instrument, :currency, 0, now(), 0)"
+                + " balance_minor, created_at, version) VALUES (:id, :owner, CAST(:ownerType AS owner_type),"
+                + " CAST(:type AS account_type), :instrument, :currency, 0, now(), 0)"
                 + " ON CONFLICT ON CONSTRAINT accounts_owner_type_currency_instrument_uk DO NOTHING",
                 nativeQuery = true)
-        void insertIfAbsent(@Param("id") UUID id, @Param("owner") UUID owner, @Param("type") String type,
+        void insertIfAbsent(@Param("id") UUID id, @Param("owner") UUID owner, @Param("ownerType") String ownerType,
+                            @Param("type") String type,
                             @Param("instrument") UUID instrument, @Param("currency") String currency);
     }
 

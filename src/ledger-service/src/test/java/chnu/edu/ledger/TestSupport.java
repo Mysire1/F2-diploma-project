@@ -1,5 +1,7 @@
 package chnu.edu.ledger;
 
+import com.github.tomakehurst.wiremock.WireMockServer;
+import com.github.tomakehurst.wiremock.core.WireMockConfiguration;
 import com.nimbusds.jose.JOSEException;
 import com.nimbusds.jose.JWSAlgorithm;
 import com.nimbusds.jose.JWSHeader;
@@ -12,6 +14,7 @@ import java.nio.file.Path;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
 import java.security.NoSuchAlgorithmException;
+import java.time.Duration;
 import java.time.Instant;
 import java.util.Base64;
 import java.util.Date;
@@ -33,10 +36,15 @@ final class TestSupport {
     static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16.16-alpine")
             .withDatabaseName("ledger").withUsername("ledger").withPassword("test-owner-only");
     static final KeyPair KEYS = rsaKeys();
+    static final String WEBHOOK_SECRET = "test-webhook-secret";
+    static final String PSP_API_KEY = "test-psp-key";
+    static final Duration PAYMENT_DEADLINE = Duration.ofSeconds(8);
+    static final WireMockServer PSP = new WireMockServer(WireMockConfiguration.options().dynamicPort());
 
     static {
         KAFKA.start();
         POSTGRES.start();
+        PSP.start();
     }
 
     private TestSupport() {
@@ -59,6 +67,11 @@ final class TestSupport {
         registry.add("ledger.security.issuer", () -> ISSUER);
         registry.add("ledger.security.audience", () -> AUDIENCE);
         registry.add("ledger.outbox.poll-interval", () -> "50ms");
+        registry.add("ledger.payment.base-url", PSP::baseUrl);
+        registry.add("ledger.payment.api-key", () -> PSP_API_KEY);
+        registry.add("ledger.payment.webhook-secret", () -> WEBHOOK_SECRET);
+        registry.add("ledger.saga.payment-deadline", PAYMENT_DEADLINE::toString);
+        registry.add("ledger.saga.poll-interval", () -> "100ms");
     }
 
     static String token(String role) {
