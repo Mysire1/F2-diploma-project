@@ -4,7 +4,6 @@ import org.springframework.security.oauth2.client.OAuth2AuthorizeRequest;
 import org.springframework.security.oauth2.client.OAuth2AuthorizedClient;
 import org.springframework.security.oauth2.client.OAuth2AuthorizedClientManager;
 
-/** Отримує й кешує токен Keycloak за реєстрацією клієнта {@code ledger} (Client Credentials). */
 public class ClientCredentialsTokenProvider implements ServiceTokenProvider {
 
     private final OAuth2AuthorizedClientManager clients;

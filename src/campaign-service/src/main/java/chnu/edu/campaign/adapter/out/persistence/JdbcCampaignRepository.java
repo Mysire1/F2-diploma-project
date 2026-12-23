@@ -18,7 +18,6 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
-/** Реалізація {@link CampaignRepository} на Spring JDBC; запити параметризовані (2.4.4). */
 @Component
 class JdbcCampaignRepository implements CampaignRepository {
 

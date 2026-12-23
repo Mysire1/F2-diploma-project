@@ -10,7 +10,6 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 
-/** Перевірка відповідей сервісу на відповідність контракту {@code docs/api/openapi.yaml}. */
 public final class OpenApiContract {
 
     private static final OpenApiInteractionValidator VALIDATOR = OpenApiInteractionValidator

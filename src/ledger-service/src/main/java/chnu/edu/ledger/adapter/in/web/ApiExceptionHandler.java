@@ -22,7 +22,6 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
-/** {@code GlobalExceptionHandler} (2.3): Problem Details з кодами {@code openapi.yaml}, без внутрішніх деталей. */
 @RestControllerAdvice
 public class ApiExceptionHandler {
 

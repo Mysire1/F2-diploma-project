@@ -7,7 +7,6 @@ import com.tngtech.archunit.junit.AnalyzeClasses;
 import com.tngtech.archunit.junit.ArchTest;
 import com.tngtech.archunit.lang.ArchRule;
 
-/** Правила шарів 2.3: вхідний рівень не звертається до репозиторіїв, ядро не залежить від Spring. */
 @AnalyzeClasses(packages = "chnu.edu.campaign", importOptions = ImportOption.DoNotIncludeTests.class)
 class ArchitectureTest {
 

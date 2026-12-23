@@ -16,12 +16,6 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
 
-/**
- * Інвестування в кампанію (UC-01, кроки 3–5; алгоритм 2.6.5, кроки 1–5): ідемпотентність за
- * {@code Idempotency-Key}, атомарне резервування залишку в Redis (SRS-FUN-04), створення інвестиції й події
- * {@code InvestmentReserved} однією транзакцією Campaign DB; якщо транзакцію не зафіксовано, резерв
- * повертається в залишок (EF-01C).
- */
 public final class InvestmentService {
 
     private final CampaignRepository repository;
@@ -41,7 +35,6 @@ public final class InvestmentService {
         this.clock = Objects.requireNonNull(clock, "clock");
     }
 
-    /** Результат: {@code created = false} — повтор запиту з тим самим ключем повертає першу інвестицію. */
     public record InvestResult(Investment investment, boolean created) {
     }
 

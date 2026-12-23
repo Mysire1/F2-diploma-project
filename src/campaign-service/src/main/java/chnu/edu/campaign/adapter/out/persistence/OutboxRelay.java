@@ -20,11 +20,6 @@ import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.support.TransactionTemplate;
 
-/**
- * Публікація {@code campaign_outbox} у топік {@code campaign.events}: {@code FOR UPDATE SKIP LOCKED},
- * підтвердження Kafka, позначка {@code published_at}; при збої — повтор на наступному циклі. Ключ розділу —
- * ідентифікатор кампанії, тому події однієї кампанії впорядковані (DF-1, крок 5).
- */
 @Component
 class OutboxRelay {
 

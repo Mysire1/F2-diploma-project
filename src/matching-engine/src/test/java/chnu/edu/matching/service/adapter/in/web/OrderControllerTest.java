@@ -46,7 +46,6 @@ import org.springframework.test.web.servlet.RequestBuilder;
 import org.springframework.test.web.servlet.request.RequestPostProcessor;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
-/** API-REQ-05/06: безпека (SRS-NFR-SEC-02), валідація (SRS-NFR-SEC-05) і відповідність контракту. */
 @WebMvcTest(OrderController.class)
 @Import({SecurityConfiguration.class, ProblemResponses.class, ApiExceptionHandler.class})
 @EnableConfigurationProperties(MatchingProperties.class)

@@ -23,7 +23,6 @@ import org.testcontainers.containers.GenericContainer;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.kafka.KafkaContainer;
 
-/** Контейнери, ключі JWT і властивості інтеграційних тестів Campaign Service. */
 final class TestSupport {
 
     static final String ISSUER = "https://keycloak.test/realms/crowdinvest";

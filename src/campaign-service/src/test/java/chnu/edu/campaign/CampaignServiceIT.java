@@ -51,7 +51,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
-/** Campaign Service на PostgreSQL, Redis і Kafka: UC-01 (кроки 1–5, 11), DF-3, автомат кампанії, звірка. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class CampaignServiceIT {
 
@@ -83,7 +82,6 @@ class CampaignServiceIT {
     private record Fixture(UUID campaignId, UUID issuerUser, UUID verifier, UUID stageId) {
     }
 
-    /** Кампанія в стані FUNDRAISING з двома етапами (30 % і 70 %) і призначеним верифікатором. */
     private Fixture fundraising(long targetMinor) {
         UUID issuerUser = UUID.randomUUID();
         UUID issuer = UUID.randomUUID();

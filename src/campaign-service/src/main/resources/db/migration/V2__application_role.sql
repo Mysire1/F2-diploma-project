@@ -1,6 +1,3 @@
--- SRS-NFR-DATA-02: the application role may only INSERT into the audit journal.
--- Flyway runs as the schema owner; the service connects as ${app_user}.
-
 DO
 $$
 BEGIN

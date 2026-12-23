@@ -23,7 +23,6 @@ import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
-/** Problem Details з кодами {@code openapi.yaml} (SRS-NFR-SEC-05); стек і внутрішні повідомлення не передаються. */
 @RestControllerAdvice
 public class ApiExceptionHandler {
 

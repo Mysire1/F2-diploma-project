@@ -4,7 +4,6 @@ import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
 
-/** Кампанія з контрактом (SRS-FUN-01) і поточним станом автомата (SRS-FUN-02). */
 public record Campaign(
         UUID id,
         UUID issuerId,
@@ -34,7 +33,6 @@ public record Campaign(
         return targetAmountMinor / sharePriceMinor;
     }
 
-    /** Перехід стану; недопустимий перехід — {@code 409} (SRS-FUN-02). */
     public Transition transitionTo(CampaignStatus target, UUID actorId, String reason, Instant now) {
         if (!status.canTransitionTo(target)) {
             throw new DomainException(DomainException.Kind.CONFLICT, "invalid-transition",
@@ -43,10 +41,6 @@ public record Campaign(
         return new Transition(id, status, target, actorId, reason, now);
     }
 
-    /**
-     * Перевірки інвестиції до резервування (алгоритм 2.6.5, кроки 2–3; 2.4.3): кампанія збирає кошти,
-     * строк не минув, інвестор не є емітентом, сума в межах [1000,00 грн..1 000 000,00 грн] і кратна ціні частки.
-     */
     public long sharesFor(long amountMinor, UUID investorId, Instant now) {
         if (status != CampaignStatus.FUNDRAISING || !now.isBefore(fundingDeadline)) {
             throw new DomainException(DomainException.Kind.CONFLICT, "campaign-not-fundraising",
@@ -67,7 +61,6 @@ public record Campaign(
         return amountMinor / sharePriceMinor;
     }
 
-    /** Запис аудиторського журналу переходів (SRS-FUN-03). */
     public record Transition(UUID campaignId, CampaignStatus from, CampaignStatus to, UUID actorId, String reason,
                              Instant occurredAt) {
     }

@@ -10,10 +10,6 @@ import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
 
-/**
- * Споживач подій Saga з топіка подій Ledger & Escrow Service. Повідомлення без потрібних полів або іншого
- * типу пропускаються; помилка обробки повертає запис на повторну доставку (offset не фіксується).
- */
 @Component
 public class SagaEventListener {
 

@@ -42,7 +42,6 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.transaction.support.TransactionTemplate;
 
-/** API-INT-01/02 на реальній Ledger DB і Kafka: резервування, звільнення, інваріанти подвійного запису. */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class LedgerReservationsIT {
 
@@ -234,7 +233,6 @@ class LedgerReservationsIT {
         return response;
     }
 
-    /** Поповнення рахунку CASH з клірингового рахунку платформи парою проводок. */
     private void deposit(UUID owner, long amount) {
         transactions.executeWithoutResult(status -> {
             UUID clearing = ensureAccount(PLATFORM, "PLATFORM", "CLEARING", null, "UAH");
@@ -243,7 +241,6 @@ class LedgerReservationsIT {
         });
     }
 
-    /** Випуск часток з клірингового рахунку часток інструмента (IM-16). */
     private void mintShares(UUID owner, UUID instrument, long quantity) {
         transactions.executeWithoutResult(status -> {
             UUID clearing = ensureAccount(PLATFORM, "PLATFORM", "CLEARING", instrument, null);

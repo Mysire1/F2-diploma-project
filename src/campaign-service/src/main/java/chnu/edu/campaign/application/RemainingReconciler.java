@@ -8,12 +8,6 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
-/**
- * Звірка залишків кампаній у Redis з Campaign DB — джерелом істини (2.7.4, EF-01C). Очікуваний залишок:
- * {@code target − Σ інвестицій, що утримують залишок − Σ живих резервів без такої інвестиції}. Щоб не
- * конфліктувати із запитами в дорозі, корекція застосовується лише тоді, коли та сама розбіжність
- * спостерігається у двох послідовних запусках.
- */
 public final class RemainingReconciler {
 
     private final CampaignRepository repository;
@@ -25,7 +19,6 @@ public final class RemainingReconciler {
         this.remaining = remaining;
     }
 
-    /** @return кількість виправлених кампаній */
     public synchronized int reconcile() {
         int corrected = 0;
         for (Campaign campaign : repository.fundraisingCampaigns()) {

@@ -17,14 +17,6 @@ import org.openjdk.jmh.annotations.Scope;
 import org.openjdk.jmh.annotations.Setup;
 import org.openjdk.jmh.annotations.State;
 
-/**
- * Бенчмарк ядра рушія для SRS-NFR-PERF-03 (≥ 100 000 заявок/с на книгу, p99 ≤ 1 мс у межах процесу).
- *
- * <p>Потік змішаних заявок для однієї книги: сторони 50/50, лімітні ({@code limitShare}) і ринкові
- * заявки, ціни лімітних заявок — у коридорі ±1 % від 100,00 грн з кроком 0,10 грн, кількість від 1 до 20,
- * 100 власників. Перед кожною ітерацією книга наповнюється 10 000 лімітних заявок, щоб ринкові заявки
- * мали ліквідність. Команди генеруються до вимірювання; один виклик бенчмарку — одна заявка.
- */
 @State(Scope.Thread)
 @BenchmarkMode({Mode.Throughput, Mode.SampleTime})
 @OutputTimeUnit(TimeUnit.MICROSECONDS)

@@ -14,7 +14,6 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
 
-/** Формування відповідей RFC 9457 (Problem Details) з {@code traceId} без внутрішніх деталей (SRS-NFR-SEC-05). */
 @Component
 public class ProblemResponses {
 

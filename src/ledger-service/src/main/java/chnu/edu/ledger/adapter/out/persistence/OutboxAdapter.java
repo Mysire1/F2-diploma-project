@@ -9,7 +9,6 @@ import java.util.Map;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
 
-/** Записує подію в {@code ledger_outbox} у транзакції бізнес-операції (2.3, {@code OutboxAdapter}). */
 @Component
 class OutboxAdapter implements EventPublisher {
 

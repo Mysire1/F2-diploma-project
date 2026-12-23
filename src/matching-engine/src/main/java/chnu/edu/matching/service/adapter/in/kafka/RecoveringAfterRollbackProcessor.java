@@ -19,12 +19,6 @@ import org.springframework.kafka.listener.MessageListenerContainer;
 import org.springframework.stereotype.Component;
 import org.springframework.util.backoff.ExponentialBackOff;
 
-/**
- * Після відкату транзакції Kafka книги в пам'яті випереджають зафіксовану позицію журналу. Обробник
- * відновлює кожен задіяний розділ зі знімка й дочитує журнал до зафіксованої позиції, після чого
- * невідправлені події публікуються повторно в новій транзакції. Для інших топіків (наприклад, звільнення
- * резервів за подіями) застосовується стандартна повторна доставка з експоненційною затримкою.
- */
 @Component
 public class RecoveringAfterRollbackProcessor implements AfterRollbackProcessor<Object, Object> {
 

@@ -7,13 +7,6 @@ import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 
-/**
- * Скінченний автомат Saga інвестування (алгоритм 2.6.5, кроки 5–10) без залежностей від інфраструктури.
- *
- * <p>Кожен метод змінює стан і повертає дії для прикладного шару. Час передається параметром
- * ({@code now} з інжектованого {@code Clock}), тому переходи детерміновані й перевіряються модульними
- * тестами. Недопустимий для поточного стану виклик кидає {@link IllegalStateException}.
- */
 public final class InvestmentSaga {
 
     public static final int MAX_PAYMENT_ATTEMPTS = 3;
@@ -43,14 +36,12 @@ public final class InvestmentSaga {
         this.attempts = attempts;
     }
 
-    /** Крок 5: подія {@code InvestmentReserved} створює Saga з дедлайном {@code now + τ}. */
     public static Started start(UUID sagaId, UUID investmentId, UUID campaignId, long amountMinor, Instant now) {
         InvestmentSaga saga = new InvestmentSaga(sagaId, investmentId, campaignId, amountMinor,
                 now.plus(PAYMENT_DEADLINE), SagaStatus.STARTED, SagaStep.REQUEST_PAYMENT, 0);
         return new Started(saga, List.of(new SagaAction.RequestPayment(investmentId, amountMinor)));
     }
 
-    /** Відновлення з {@code saga_instances}. */
     public static InvestmentSaga restore(UUID sagaId, UUID investmentId, UUID campaignId, long amountMinor,
                                          Instant deadlineAt, SagaStatus status, SagaStep step, int attempts) {
         return new InvestmentSaga(sagaId, investmentId, campaignId, amountMinor, deadlineAt, status, step, attempts);
@@ -59,7 +50,6 @@ public final class InvestmentSaga {
     public record Started(InvestmentSaga saga, List<SagaAction> actions) {
     }
 
-    /** Крок 6.2: провайдер прийняв платіж і повернув адресу сторінки оплати. */
     public List<SagaAction> paymentAccepted(String paymentUrl) {
         require(SagaStatus.STARTED);
         status = SagaStatus.AWAITING_PAYMENT;
@@ -67,7 +57,6 @@ public final class InvestmentSaga {
         return List.of(new SagaAction.PublishPaymentPending(investmentId, paymentUrl));
     }
 
-    /** Кроки 6.3, 7: тайм-аут, помилка або розімкнений Circuit Breaker під час створення платежу. */
     public List<SagaAction> paymentRequestFailed() {
         require(SagaStatus.STARTED);
         attempts++;
@@ -77,7 +66,6 @@ public final class InvestmentSaga {
         return compensate();
     }
 
-    /** Крок 8 і 10: результат платежу з вебхука; повторну доставку відкидає Idempotent Consumer. */
     public List<SagaAction> paymentResult(PaymentStatus result, long paidAmountMinor, Instant now) {
         Objects.requireNonNull(result, "result");
         if (status == SagaStatus.COMPENSATED) {
@@ -108,7 +96,6 @@ public final class InvestmentSaga {
         return List.of();
     }
 
-    /** Крок 8: дедлайн минув без результату — запит статусу в провайдера. */
     public List<SagaAction> deadlineReached(Instant now) {
         boolean active = status == SagaStatus.STARTED || status == SagaStatus.AWAITING_PAYMENT;
         if (!active || now.isBefore(deadlineAt)) {
@@ -117,7 +104,6 @@ public final class InvestmentSaga {
         return List.of(new SagaAction.QueryPaymentStatus(investmentId));
     }
 
-    /** Крок 8: відповідь на запит статусу після дедлайну. */
     public List<SagaAction> paymentStatusAfterDeadline(PaymentStatus providerStatus) {
         require(SagaStatus.STARTED, SagaStatus.AWAITING_PAYMENT);
         if (providerStatus == PaymentStatus.SUCCEEDED) {
@@ -135,7 +121,6 @@ public final class InvestmentSaga {
         return List.of(new SagaAction.ConfirmToEscrow(investmentId, campaignId, amountMinor));
     }
 
-    /** Крок 9: компенсація; стан COMPENSATING фіксується разом із COMPENSATED в одній транзакції. */
     private List<SagaAction> compensate() {
         status = SagaStatus.COMPENSATING;
         step = SagaStep.COMPENSATE;

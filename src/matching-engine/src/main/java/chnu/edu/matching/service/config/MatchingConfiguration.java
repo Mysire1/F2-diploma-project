@@ -60,7 +60,6 @@ public class MatchingConfiguration {
                 properties.snapshot().interval(), properties.deduplicationWindow());
     }
 
-    /** Готовність до прийому трафіку: розділи журналу призначено й дочитано (група {@code readiness}). */
     @Bean
     HealthIndicator matchingEngineHealthIndicator(CommandProcessor processor) {
         return () -> processor.isReady() ? Health.up().build() : Health.outOfService().build();
@@ -86,10 +85,6 @@ public class MatchingConfiguration {
         return handler;
     }
 
-    /**
-     * Circuit Breaker клієнта Ledger (SRS-NFR-REL-06): розмикається за частки помилок ≥ 50 % у вікні з 20
-     * викликів; помилками вважаються лише тайм-аути, мережеві збої та 5xx, а не відмова 422.
-     */
     @Bean
     CircuitBreaker ledgerCircuitBreaker(CircuitBreakerRegistry registry) {
         return registry.circuitBreaker("ledger", CircuitBreakerConfig.custom()
@@ -119,7 +114,6 @@ public class MatchingConfiguration {
                 properties.ledger().retryBaseDelay());
     }
 
-    /** Журнал команд зберігається без обмеження строку: відновлення дочитує його від знімка (ADR-002). */
     @Bean
     NewTopic ordersCommandsTopic(MatchingProperties properties) {
         return TopicBuilder.name(properties.topics().commands())

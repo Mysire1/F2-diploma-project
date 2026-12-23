@@ -25,11 +25,6 @@ import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.server.resource.authentication.JwtAuthenticationConverter;
 import org.springframework.security.web.SecurityFilterChain;
 
-/**
- * Контур безпеки Campaign Service (2.4): {@code JwtAuthenticationFilter} — перевірка JWT лише з
- * алгоритмом RS256, видавця, аудиторії й строку дії (SRS-NFR-SEC-01); {@code AuthorizationGuard} — ролі з
- * {@code realm_access.roles} і {@code @PreAuthorize} на методах контролера (SRS-NFR-SEC-02).
- */
 @Configuration
 @EnableMethodSecurity
 public class SecurityConfiguration {
@@ -72,7 +67,6 @@ public class SecurityConfiguration {
         return decoder;
     }
 
-    /** Строк дії і {@code nbf}, видавець і аудиторія токена. */
     public static OAuth2TokenValidator<Jwt> validator(String issuer, String audience) {
         OAuth2TokenValidator<Jwt> audienceValidator = jwt -> {
             List<String> aud = jwt.getAudience();

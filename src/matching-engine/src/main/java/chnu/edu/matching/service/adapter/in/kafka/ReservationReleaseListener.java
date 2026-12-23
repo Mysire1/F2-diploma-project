@@ -9,12 +9,6 @@ import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
 
-/**
- * Звільняє резерв Ledger після скасування заявки (SRS-FUN-16; AF-02B, крок 3): власником, через
- * Self-Trade Prevention або через відсутність ліквідності для ринкової заявки. Читає власні події рушія
- * з {@code matching.events}; offset фіксується лише після успішного виклику Ledger, тому за
- * недоступності Ledger звільнення повторюється, а не втрачається. Виклик ідемпотентний.
- */
 @Component
 public class ReservationReleaseListener {
 

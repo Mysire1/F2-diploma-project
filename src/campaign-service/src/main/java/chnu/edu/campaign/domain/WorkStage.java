@@ -4,7 +4,6 @@ import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
 
-/** Етап робіт з часткою траншу (таблиця {@code work_stages}, SRS-FUN-12). */
 public record WorkStage(
         UUID id,
         UUID campaignId,
@@ -25,10 +24,6 @@ public record WorkStage(
         Objects.requireNonNull(status, "status");
     }
 
-    /**
-     * Рішення верифікатора (DF-3): лише призначений верифікатор (інакше 404), етап у стані SUBMITTED
-     * (інакше 409); повторне те саме рішення ідемпотентне; для REJECTED обов'язковий коментар (400).
-     */
     public Outcome decide(Decision decision, String comment, UUID verifier, Instant now) {
         if (!verifier.equals(verifierId)) {
             throw new DomainException(DomainException.Kind.NOT_FOUND, "stage-not-found", "Stage " + id + " not found");
@@ -49,7 +44,6 @@ public record WorkStage(
                 true);
     }
 
-    /** Результат рішення: {@code changed = false} для повторного запиту. */
     public record Outcome(WorkStage stage, boolean changed) {
     }
 }

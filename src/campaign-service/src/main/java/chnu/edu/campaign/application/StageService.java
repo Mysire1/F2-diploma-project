@@ -12,11 +12,6 @@ import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
 
-/**
- * Рішення верифікатора щодо етапу робіт (API-REQ-04, DF-3; SRS-FUN-12): рішення, перехід кампанії в
- * {@code STAGES_IN_PROGRESS} після першого підтвердження і подія {@code StageApproved} фіксуються однією
- * транзакцією; транш вивільняє Ledger & Escrow Service за подією.
- */
 public final class StageService {
 
     private final CampaignRepository repository;

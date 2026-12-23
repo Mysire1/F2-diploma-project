@@ -1,5 +1,3 @@
--- Campaign DB (2.7.1) with the index plan of 2.7.5 and processed_messages (IM-17).
-
 CREATE TYPE contract_type AS ENUM ('FORWARD', 'REVENUE_SHARE');
 CREATE TYPE campaign_status AS ENUM ('DRAFT', 'FUNDRAISING', 'ESCROW', 'STAGES_IN_PROGRESS', 'SALES',
     'DISTRIBUTION', 'COMPLETED', 'CANCELLED');
@@ -101,7 +99,6 @@ CREATE TABLE campaign_outbox (
     published_at   timestamptz
 );
 
--- IM-17: Idempotent Consumer for Saga events (SRS-NFR-REL-02).
 CREATE TABLE processed_messages (
     consumer_group varchar(128) NOT NULL,
     message_id     uuid         NOT NULL,
@@ -109,7 +106,6 @@ CREATE TABLE processed_messages (
     PRIMARY KEY (consumer_group, message_id)
 );
 
--- The sum of tranche_bp of a campaign must be 10000 when fundraising starts (2.7.1).
 CREATE FUNCTION campaigns_tranches_complete() RETURNS trigger
     LANGUAGE plpgsql AS
 $$

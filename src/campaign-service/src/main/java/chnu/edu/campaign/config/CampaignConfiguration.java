@@ -88,7 +88,6 @@ public class CampaignConfiguration {
         return TopicBuilder.name(properties.topics().events()).partitions(3).replicas(1).build();
     }
 
-    /** Відновлення залишків у Redis з Campaign DB під час старту і періодична звірка (2.7.4). */
     @Bean
     ReconciliationSchedule reconciliationSchedule(RemainingReconciler reconciler) {
         return new ReconciliationSchedule(reconciler);

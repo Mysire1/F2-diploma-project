@@ -12,10 +12,6 @@ import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
 
-/**
- * Створення кампанії (SRS-FUN-01) і переходи її стану з аудиторським журналом (SRS-FUN-02, SRS-FUN-03).
- * REST-операцій для них у контракті немає (IM-17); сервіс використовується обробником подій Saga і тестами.
- */
 public final class CampaignService {
 
     private final CampaignRepository repository;
@@ -43,7 +39,6 @@ public final class CampaignService {
         });
     }
 
-    /** Перехід стану від імені {@code actorId}; запис у {@code campaign_transitions} і подія — однією транзакцією. */
     public Campaign.Transition transition(UUID campaignId, CampaignStatus target, UUID actorId, String reason) {
         Campaign.Transition transition = transactions.inTransaction(() -> {
             Campaign campaign = repository.lockCampaign(campaignId).orElseThrow(() -> new DomainException(

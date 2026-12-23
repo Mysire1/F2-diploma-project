@@ -13,11 +13,6 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.stereotype.Component;
 
-/**
- * Залишки кампаній у Redis (2.7.4): атомарне резервування скриптом {@code reserve.lua}, який Spring
- * завантажує один раз і викликає за SHA ({@code EVALSHA}); ідентифікатори передаються лише через
- * {@code KEYS} і {@code ARGV} (2.4.4).
- */
 @Component
 class RedisRemainingStore implements RemainingStore {
 

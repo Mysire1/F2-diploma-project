@@ -12,7 +12,6 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
-/** {@code decideStage} (API-REQ-04): рішення лише призначеного верифікатора ({@code verifier_id = sub}). */
 @RestController
 public class StageController {
 

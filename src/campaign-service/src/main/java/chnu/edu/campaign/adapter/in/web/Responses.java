@@ -7,7 +7,6 @@ import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
 
-/** Схеми відповідей {@code Investment}, {@code InvestmentPage}, {@code WorkStage} контракту. */
 final class Responses {
 
     private Responses() {

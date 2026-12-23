@@ -11,10 +11,6 @@ import java.util.Base64;
 import java.util.List;
 import java.util.UUID;
 
-/**
- * Читання інвестицій (API-REQ-02, API-REQ-03): лише власні інвестиції за claim {@code sub}; чужа — 404
- * (захист від BOLA, 2.4.3). Курсор — непрозоре кодування {@code (createdAt, id)} останнього елемента.
- */
 public final class InvestmentQueries {
 
     private final CampaignRepository repository;

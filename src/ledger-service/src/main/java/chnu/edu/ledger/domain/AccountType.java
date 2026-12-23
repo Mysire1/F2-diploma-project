@@ -1,6 +1,5 @@
 package chnu.edu.ledger.domain;
 
-/** Тип рахунку (ENUM {@code account_type}, 2.7.2). */
 public enum AccountType {
     CASH,
     ESCROW,
@@ -9,7 +8,6 @@ public enum AccountType {
     RESERVED_CASH,
     RESERVED_SHARES;
 
-    /** Рахунок резерву для рахунку-джерела під заявку (SRS-FUN-14). */
     public AccountType reserved() {
         return switch (this) {
             case CASH -> RESERVED_CASH;
@@ -18,7 +16,6 @@ public enum AccountType {
         };
     }
 
-    /** Рахунок-джерело для рахунку резерву. */
     public AccountType source() {
         return switch (this) {
             case RESERVED_CASH -> CASH;
@@ -27,7 +24,6 @@ public enum AccountType {
         };
     }
 
-    /** Частки обліковуються в штуках, решта рахунків — у копійках. */
     public boolean holdsShares() {
         return this == SHARES || this == RESERVED_SHARES;
     }

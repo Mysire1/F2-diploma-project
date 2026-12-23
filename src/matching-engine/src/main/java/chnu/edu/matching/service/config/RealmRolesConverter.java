@@ -8,7 +8,6 @@ import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.oauth2.jwt.Jwt;
 
-/** Перетворює ролі Keycloak з claim {@code realm_access.roles} на {@code ROLE_<роль>} (2.4.3, RBAC). */
 public class RealmRolesConverter implements Converter<Jwt, Collection<GrantedAuthority>> {
 
     @Override

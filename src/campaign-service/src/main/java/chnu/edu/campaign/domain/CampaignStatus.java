@@ -4,10 +4,6 @@ import java.util.EnumSet;
 import java.util.Map;
 import java.util.Set;
 
-/**
- * Стани скінченного автомата кампанії (SRS-FUN-02): «збір коштів → ескроу → виконання етапів → продаж
- * продукції → розподіл прибутку → завершення»; скасування можливе до завершення збору коштів.
- */
 public enum CampaignStatus {
     DRAFT,
     FUNDRAISING,

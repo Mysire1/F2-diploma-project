@@ -6,10 +6,6 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 
-/**
- * Тіло {@code POST /api/v1/instruments/{instrumentId}/orders} (схема {@code PlaceOrderRequest}). Обмеження
- * збігаються з {@code minimum}/{@code maximum} контракту; невідомі поля відхиляє Jackson (2.4.4).
- */
 public record PlaceOrderRequest(
         @NotNull Side side,
         @NotNull OrderType type,

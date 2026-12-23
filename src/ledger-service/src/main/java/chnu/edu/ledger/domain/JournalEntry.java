@@ -4,11 +4,6 @@ import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 
-/**
- * Бухгалтерська операція — частина {@code LedgerDomain} (2.3). Інваріант подвійного запису перевіряється до
- * звернення до бази: проводок не менше двох, а їх сума дорівнює нулю окремо для грошових рахунків і для
- * рахунків часток (SRS-FUN-10, SRS-NFR-REL-01). Той самий інваріант база перевіряє відкладеним тригером.
- */
 public record JournalEntry(UUID id, EntryType type, UUID referenceId, String idempotencyKey, List<Posting> postings) {
 
     public JournalEntry {
@@ -34,7 +29,6 @@ public record JournalEntry(UUID id, EntryType type, UUID referenceId, String ide
         }
     }
 
-    /** Переказ {@code amount} з рахунку {@code from} на рахунок {@code to} однією парою проводок. */
     public static JournalEntry transfer(UUID id, EntryType type, UUID referenceId, String idempotencyKey,
                                         Account from, Account to, long amount) {
         if (amount <= 0) {

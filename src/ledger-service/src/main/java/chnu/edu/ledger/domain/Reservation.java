@@ -4,7 +4,6 @@ import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
 
-/** Резерв коштів або часток під заявку вторинного ринку (таблиця {@code reservations}, SRS-FUN-14). */
 public record Reservation(
         UUID id,
         UUID orderId,

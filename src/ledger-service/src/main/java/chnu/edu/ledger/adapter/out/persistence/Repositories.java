@@ -11,7 +11,6 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-/** Репозиторії Spring Data JPA; доступні лише адаптеру {@link JpaLedgerAdapter} і {@link OutboxRelay}. */
 final class Repositories {
 
     private Repositories() {

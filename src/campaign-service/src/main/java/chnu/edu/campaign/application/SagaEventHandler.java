@@ -12,12 +12,6 @@ import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
 
-/**
- * Обробка подій Saga інвестування (алгоритм 2.6.5, присвоєння {@code inv.status}, {@code inv.paymentUrl} і
- * {@code RELEASE}, які виконує Campaign Service). Повторна доставка повідомлення відкидається за
- * {@code processed_messages} у тій самій транзакції (Idempotent Consumer, SRS-NFR-REL-02); залишок у Redis
- * змінюється лише після фіксації транзакції.
- */
 public final class SagaEventHandler {
 
     public static final String CONSUMER_GROUP = "campaign-service-saga";
@@ -42,7 +36,6 @@ public final class SagaEventHandler {
         static final Effect NONE = new Effect(null, false, false);
     }
 
-    /** @return {@code false}, якщо повідомлення вже оброблено раніше */
     public boolean handle(UUID messageId, String eventType, UUID investmentId, String paymentUrl) {
         Effect effect = transactions.inTransaction(() -> {
             Instant now = clock.instant();
@@ -80,7 +73,6 @@ public final class SagaEventHandler {
         return new Effect(after, release, clear);
     }
 
-    /** UC-01, крок 11: підтвердження; якщо кампанію повністю профінансовано — перехід у ESCROW. */
     private Effect confirm(Investment before, Instant now) {
         Investment after = before.confirmed(now);
         if (after == before) {

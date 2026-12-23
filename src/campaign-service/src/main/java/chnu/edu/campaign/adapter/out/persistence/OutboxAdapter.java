@@ -11,7 +11,6 @@ import java.util.UUID;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
 
-/** Запис події в {@code campaign_outbox} у транзакції бізнес-операції (Transactional Outbox). */
 @Component
 class OutboxAdapter implements EventPublisher {
 
