@@ -37,8 +37,16 @@ public final class InvestmentSaga {
     }
 
     public static Started start(UUID sagaId, UUID investmentId, UUID campaignId, long amountMinor, Instant now) {
+        return start(sagaId, investmentId, campaignId, amountMinor, now, PAYMENT_DEADLINE);
+    }
+
+    public static Started start(UUID sagaId, UUID investmentId, UUID campaignId, long amountMinor, Instant now,
+                                Duration paymentDeadline) {
+        if (paymentDeadline.isNegative() || paymentDeadline.isZero()) {
+            throw new IllegalArgumentException("paymentDeadline must be positive");
+        }
         InvestmentSaga saga = new InvestmentSaga(sagaId, investmentId, campaignId, amountMinor,
-                now.plus(PAYMENT_DEADLINE), SagaStatus.STARTED, SagaStep.REQUEST_PAYMENT, 0);
+                now.plus(paymentDeadline), SagaStatus.STARTED, SagaStep.REQUEST_PAYMENT, 0);
         return new Started(saga, List.of(new SagaAction.RequestPayment(investmentId, amountMinor)));
     }
 
@@ -82,6 +90,7 @@ public final class InvestmentSaga {
         require(SagaStatus.STARTED, SagaStatus.AWAITING_PAYMENT);
         if (result == PaymentStatus.SUCCEEDED) {
             if (paidAmountMinor != amountMinor) {
+                step = SagaStep.MANUAL_REVIEW;
                 return List.of(new SagaAction.FlagForManualReview(investmentId,
                         "Paid " + paidAmountMinor + " but saga expects " + amountMinor));
             }
@@ -98,7 +107,7 @@ public final class InvestmentSaga {
 
     public List<SagaAction> deadlineReached(Instant now) {
         boolean active = status == SagaStatus.STARTED || status == SagaStatus.AWAITING_PAYMENT;
-        if (!active || now.isBefore(deadlineAt)) {
+        if (!active || step == SagaStep.MANUAL_REVIEW || now.isBefore(deadlineAt)) {
             return List.of();
         }
         return List.of(new SagaAction.QueryPaymentStatus(investmentId));

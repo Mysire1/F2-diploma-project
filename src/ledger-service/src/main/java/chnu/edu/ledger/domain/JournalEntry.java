@@ -41,4 +41,21 @@ public record JournalEntry(UUID id, EntryType type, UUID referenceId, String ide
                 new Posting(from.id(), from.unit(), -amount),
                 new Posting(to.id(), to.unit(), amount)));
     }
+
+    public static JournalEntry investment(UUID id, UUID investmentId, Account escrow, Account clearingMoney,
+                                          long amountMinor, Account clearingShares, Account investorShares,
+                                          long shares) {
+        if (amountMinor <= 0 || shares <= 0) {
+            throw new IllegalArgumentException("Investment amount and shares must be positive");
+        }
+        if (escrow.type() != AccountType.ESCROW || clearingMoney.type() != AccountType.CLEARING
+                || clearingShares.type() != AccountType.CLEARING || investorShares.type() != AccountType.SHARES) {
+            throw new IllegalArgumentException("Investment needs ESCROW, CLEARING and SHARES accounts");
+        }
+        return new JournalEntry(id, EntryType.INVESTMENT, investmentId, "investment:" + investmentId, List.of(
+                new Posting(escrow.id(), escrow.unit(), amountMinor),
+                new Posting(clearingMoney.id(), clearingMoney.unit(), -amountMinor),
+                new Posting(investorShares.id(), investorShares.unit(), shares),
+                new Posting(clearingShares.id(), clearingShares.unit(), -shares)));
+    }
 }

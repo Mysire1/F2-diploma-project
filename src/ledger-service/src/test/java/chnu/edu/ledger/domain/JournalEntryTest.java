@@ -84,4 +84,28 @@ class JournalEntryTest {
         assertThatThrownBy(AccountType.CASH::source).isInstanceOf(IllegalArgumentException.class);
         assertThat(AccountType.RESERVED_SHARES.holdsShares()).isTrue();
     }
+
+    @Test
+    @DisplayName("SRS-FUN-10, SRS-FUN-11, IM-16: an investment credits escrow and issues shares, both units sum to zero")
+    void investmentEntry() {
+        UUID campaign = new UUID(9, 1);
+        Account escrow = new Account(new UUID(4, 1), campaign, AccountType.ESCROW, null, 0);
+        Account clearing = new Account(new UUID(4, 2), new UUID(0, 0), AccountType.CLEARING, null, 0);
+        Account clearingShares = new Account(new UUID(4, 3), new UUID(0, 0), AccountType.CLEARING, campaign, 0);
+        Account shares = new Account(new UUID(4, 4), OWNER, AccountType.SHARES, campaign, 0);
+        UUID investment = new UUID(5, 1);
+
+        JournalEntry entry = JournalEntry.investment(new UUID(2, 9), investment, escrow, clearing, 250_000,
+                clearingShares, shares, 5);
+
+        assertThat(entry.type()).isEqualTo(EntryType.INVESTMENT);
+        assertThat(entry.idempotencyKey()).isEqualTo("investment:" + investment);
+        assertThat(entry.postings()).containsExactly(new Posting(escrow.id(), Unit.MONEY, 250_000),
+                new Posting(clearing.id(), Unit.MONEY, -250_000), new Posting(shares.id(), Unit.SHARES, 5),
+                new Posting(clearingShares.id(), Unit.SHARES, -5));
+        assertThatThrownBy(() -> JournalEntry.investment(new UUID(2, 9), investment, clearing, escrow, 250_000,
+                clearingShares, shares, 5)).isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> JournalEntry.investment(new UUID(2, 9), investment, escrow, clearing, 0,
+                clearingShares, shares, 5)).isInstanceOf(IllegalArgumentException.class);
+    }
 }

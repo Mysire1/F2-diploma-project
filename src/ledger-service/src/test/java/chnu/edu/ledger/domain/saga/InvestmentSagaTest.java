@@ -116,7 +116,11 @@ class InvestmentSagaTest {
         assertThat(saga.paymentResult(PaymentStatus.SUCCEEDED, AMOUNT - 1, T0.plusSeconds(5)))
                 .singleElement().isInstanceOf(FlagForManualReview.class);
         assertThat(saga.status()).isEqualTo(SagaStatus.AWAITING_PAYMENT);
-        assertThat(saga.paymentResult(PaymentStatus.SUCCEEDED, AMOUNT, T0.plus(Duration.ofMinutes(16))))
+        assertThat(saga.step()).isEqualTo(SagaStep.MANUAL_REVIEW);
+        assertThat(saga.deadlineReached(T0.plus(Duration.ofHours(1)))).isEmpty();
+
+        InvestmentSaga late = awaiting();
+        assertThat(late.paymentResult(PaymentStatus.SUCCEEDED, AMOUNT, T0.plus(Duration.ofMinutes(16))))
                 .containsExactly(new QueryPaymentStatus(INVESTMENT));
         assertThat(saga.paymentResult(PaymentStatus.PENDING, AMOUNT, T0.plusSeconds(5))).isEmpty();
     }
@@ -137,5 +141,9 @@ class InvestmentSagaTest {
                 .isInstanceOf(IllegalStateException.class);
         assertThatThrownBy(() -> InvestmentSaga.start(SAGA, INVESTMENT, CAMPAIGN, 0, T0))
                 .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> InvestmentSaga.start(SAGA, INVESTMENT, CAMPAIGN, AMOUNT, T0, Duration.ZERO))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThat(InvestmentSaga.start(SAGA, INVESTMENT, CAMPAIGN, AMOUNT, T0, Duration.ofSeconds(5)).saga()
+                .deadlineAt()).isEqualTo(T0.plusSeconds(5));
     }
 }
