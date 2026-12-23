@@ -52,7 +52,9 @@ final class TestSupport {
 
     static void register(DynamicPropertyRegistry registry) throws IOException {
         registry.add("spring.kafka.bootstrap-servers", KAFKA::getBootstrapServers);
-        registry.add("spring.datasource.url", POSTGRES::getJdbcUrl);
+        registry.add("spring.datasource.url", () -> POSTGRES.getJdbcUrl() + "&socketTimeout=5");
+        registry.add("spring.datasource.hikari.connection-timeout", () -> "2000");
+        registry.add("spring.datasource.hikari.validation-timeout", () -> "1000");
         registry.add("spring.datasource.username", () -> APP_USER);
         registry.add("spring.datasource.password", () -> APP_PASSWORD);
         registry.add("spring.flyway.user", POSTGRES::getUsername);

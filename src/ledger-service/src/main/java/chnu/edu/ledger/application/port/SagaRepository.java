@@ -8,8 +8,6 @@ import java.util.UUID;
 
 public interface SagaRepository {
 
-    boolean markProcessed(String consumerGroup, UUID messageId, Instant now);
-
     boolean insert(SagaRecord record, Instant now);
 
     Optional<SagaRecord> lockByInvestment(UUID investmentId);

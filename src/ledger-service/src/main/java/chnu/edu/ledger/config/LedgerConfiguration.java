@@ -4,10 +4,12 @@ import chnu.edu.common.id.UuidV7Generator;
 import chnu.edu.ledger.adapter.in.web.WebhookSignatureVerifier;
 import chnu.edu.ledger.adapter.out.payment.PaymentProviderClient;
 import chnu.edu.ledger.application.InvestmentSagaOrchestrator;
+import chnu.edu.ledger.application.SettlementRejectedException;
 import chnu.edu.ledger.application.SettlementService;
 import chnu.edu.ledger.application.port.EventPublisher;
 import chnu.edu.ledger.application.port.LedgerRepository;
 import chnu.edu.ledger.application.port.PaymentGateway;
+import chnu.edu.ledger.application.port.ProcessedMessages;
 import chnu.edu.ledger.application.port.SagaRepository;
 import chnu.edu.ledger.application.port.TransactionRunner;
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -55,9 +57,9 @@ public class LedgerConfiguration {
     }
 
     @Bean
-    SettlementService settlementService(LedgerRepository ledger, EventPublisher events, TransactionRunner transactions,
-                                        UuidV7Generator ids, Clock clock) {
-        return new SettlementService(ledger, events, transactions, ids, clock);
+    SettlementService settlementService(LedgerRepository ledger, ProcessedMessages processed, EventPublisher events,
+                                        TransactionRunner transactions, UuidV7Generator ids, Clock clock) {
+        return new SettlementService(ledger, processed, events, transactions, ids, clock);
     }
 
     @Bean
@@ -78,11 +80,12 @@ public class LedgerConfiguration {
     }
 
     @Bean
-    InvestmentSagaOrchestrator investmentSagaOrchestrator(SagaRepository sagas, LedgerRepository ledger,
+    InvestmentSagaOrchestrator investmentSagaOrchestrator(SagaRepository sagas, ProcessedMessages processed,
+                                                          LedgerRepository ledger,
                                                           EventPublisher events, PaymentGateway payments,
                                                           TransactionRunner transactions, UuidV7Generator ids,
                                                           Clock clock, LedgerProperties properties) {
-        return new InvestmentSagaOrchestrator(sagas, ledger, events, payments, transactions, ids, clock,
+        return new InvestmentSagaOrchestrator(sagas, processed, ledger, events, payments, transactions, ids, clock,
                 properties.saga().paymentDeadline());
     }
 
@@ -97,8 +100,14 @@ public class LedgerConfiguration {
         ExponentialBackOff backOff = new ExponentialBackOff(500, 2.0);
         backOff.setMaxInterval(10_000);
         DefaultErrorHandler handler = new DefaultErrorHandler(backOff);
-        handler.addNotRetryableExceptions(JsonProcessingException.class, IllegalArgumentException.class);
+        handler.addNotRetryableExceptions(JsonProcessingException.class, IllegalArgumentException.class,
+                SettlementRejectedException.class);
         return handler;
+    }
+
+    @Bean
+    NewTopic matchingEventsTopic(LedgerProperties properties) {
+        return TopicBuilder.name(properties.topics().matchingEvents()).partitions(3).replicas(1).build();
     }
 
     @Bean

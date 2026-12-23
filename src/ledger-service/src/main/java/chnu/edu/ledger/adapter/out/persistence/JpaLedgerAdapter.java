@@ -102,6 +102,7 @@ class JpaLedgerAdapter implements LedgerRepository {
         row.accountId = reservation.accountId();
         row.orderId = reservation.orderId();
         row.amount = reservation.amount();
+        row.consumed = reservation.consumed();
         row.status = reservation.status();
         row.createdAt = reservation.createdAt();
         row.updatedAt = reservation.updatedAt();
@@ -116,6 +117,7 @@ class JpaLedgerAdapter implements LedgerRepository {
     public void updateReservation(Reservation reservation) {
         ReservationEntity row = reservations.findById(reservation.id()).orElseThrow();
         row.status = reservation.status();
+        row.consumed = reservation.consumed();
         row.updatedAt = reservation.updatedAt();
         reservations.flush();
     }
@@ -123,7 +125,7 @@ class JpaLedgerAdapter implements LedgerRepository {
     private Reservation toDomain(ReservationEntity row) {
         AccountEntity account = accounts.findById(row.accountId).orElseThrow();
         return new Reservation(row.id, row.orderId, row.accountId, account.ownerId, account.accountType,
-                account.instrumentId, row.amount, row.status, row.createdAt, row.updatedAt);
+                account.instrumentId, row.amount, row.consumed, row.status, row.createdAt, row.updatedAt);
     }
 
     private static Account toDomain(AccountEntity row) {

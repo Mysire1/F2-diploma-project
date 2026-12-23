@@ -69,6 +69,7 @@ ledger:
   topics:
     events: ledger.events
     campaign-events: campaign.events
+    matching-events: matching.events
   payment:
     base-url: ${PSP_BASE_URL:http://localhost:8090}
     api-key: ${PSP_API_KEY:change-me-psp-key}

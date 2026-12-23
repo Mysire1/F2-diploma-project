@@ -34,12 +34,6 @@ class JdbcSagaRepository implements SagaRepository {
     }
 
     @Override
-    public boolean markProcessed(String consumerGroup, UUID messageId, Instant now) {
-        return jdbc.update("INSERT INTO processed_messages (consumer_group, message_id, processed_at)"
-                + " VALUES (?, ?, ?) ON CONFLICT DO NOTHING", consumerGroup, messageId, Timestamp.from(now)) == 1;
-    }
-
-    @Override
     public boolean insert(SagaRecord record, Instant now) {
         InvestmentSaga saga = record.saga();
         return jdbc.update("""

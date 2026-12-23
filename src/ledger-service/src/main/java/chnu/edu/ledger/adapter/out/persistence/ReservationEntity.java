@@ -29,6 +29,9 @@ class ReservationEntity {
     @Column(name = "amount", nullable = false)
     long amount;
 
+    @Column(name = "consumed", nullable = false)
+    long consumed;
+
     @Enumerated(EnumType.STRING)
     @JdbcTypeCode(SqlTypes.NAMED_ENUM)
     @Column(name = "status", nullable = false)

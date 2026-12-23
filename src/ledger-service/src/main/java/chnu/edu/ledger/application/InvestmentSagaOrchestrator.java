@@ -4,6 +4,7 @@ import chnu.edu.common.id.UuidV7Generator;
 import chnu.edu.ledger.application.port.EventPublisher;
 import chnu.edu.ledger.application.port.LedgerRepository;
 import chnu.edu.ledger.application.port.PaymentGateway;
+import chnu.edu.ledger.application.port.ProcessedMessages;
 import chnu.edu.ledger.application.port.SagaRepository;
 import chnu.edu.ledger.application.port.TransactionRunner;
 import chnu.edu.ledger.domain.Account;
@@ -33,6 +34,7 @@ public final class InvestmentSagaOrchestrator {
     private static final Logger log = LoggerFactory.getLogger(InvestmentSagaOrchestrator.class);
 
     private final SagaRepository sagas;
+    private final ProcessedMessages processed;
     private final LedgerRepository ledger;
     private final EventPublisher events;
     private final PaymentGateway payments;
@@ -41,10 +43,12 @@ public final class InvestmentSagaOrchestrator {
     private final Clock clock;
     private final Duration paymentDeadline;
 
-    public InvestmentSagaOrchestrator(SagaRepository sagas, LedgerRepository ledger, EventPublisher events,
+    public InvestmentSagaOrchestrator(SagaRepository sagas, ProcessedMessages processed, LedgerRepository ledger,
+                                      EventPublisher events,
                                       PaymentGateway payments, TransactionRunner transactions, UuidV7Generator ids,
                                       Clock clock, Duration paymentDeadline) {
         this.sagas = Objects.requireNonNull(sagas, "sagas");
+        this.processed = Objects.requireNonNull(processed, "processed");
         this.ledger = Objects.requireNonNull(ledger, "ledger");
         this.events = Objects.requireNonNull(events, "events");
         this.payments = Objects.requireNonNull(payments, "payments");
@@ -64,7 +68,7 @@ public final class InvestmentSagaOrchestrator {
     public boolean start(UUID messageId, InvestmentReserved event) {
         return transactions.inTransaction(() -> {
             Instant now = clock.instant();
-            if (!sagas.markProcessed(CONSUMER_GROUP, messageId, now)) {
+            if (!processed.markProcessed(CONSUMER_GROUP, messageId, now)) {
                 return false;
             }
             InvestmentSaga.Started started = InvestmentSaga.start(ids.next(), event.investmentId(),
@@ -88,7 +92,7 @@ public final class InvestmentSagaOrchestrator {
     public void handlePaymentResult(PaymentResult result) {
         transactions.inTransaction(() -> {
             Instant now = clock.instant();
-            if (!sagas.markProcessed(WEBHOOK_CONSUMER, result.eventId(), now)) {
+            if (!processed.markProcessed(WEBHOOK_CONSUMER, result.eventId(), now)) {
                 return null;
             }
             SagaRecord record = sagas.lockByInvestment(result.investmentId()).orElse(null);

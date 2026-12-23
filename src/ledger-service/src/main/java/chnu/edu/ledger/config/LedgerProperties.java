@@ -11,7 +11,8 @@ import org.springframework.validation.annotation.Validated;
 public record LedgerProperties(@NotNull Topics topics, @NotNull Security security, @NotNull Payment payment,
                                @NotNull Saga saga) {
 
-    public record Topics(@NotBlank String events, @NotBlank String campaignEvents) {
+    public record Topics(@NotBlank String events, @NotBlank String campaignEvents,
+                         @NotBlank String matchingEvents) {
     }
 
     public record Security(@NotBlank String issuer, @NotBlank String audience, String publicKeyLocation) {
