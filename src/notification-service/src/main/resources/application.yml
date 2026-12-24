@@ -1,0 +1,53 @@
+spring:
+  application:
+    name: notification-service
+  threads:
+    virtual:
+      enabled: true
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    consumer:
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      isolation-level: read_committed
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      properties:
+        session.timeout.ms: 10000
+        heartbeat.interval.ms: 3000
+  mail:
+    host: ${SMTP_HOST:localhost}
+    port: ${SMTP_PORT:1025}
+    properties:
+      mail.smtp.connectiontimeout: 2000
+      mail.smtp.timeout: 2000
+      mail.smtp.writetimeout: 2000
+
+server:
+  port: ${SERVER_PORT:8086}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  health:
+    mail:
+      enabled: false
+
+logging:
+  structured:
+    format:
+      console: ecs
+
+notification:
+  topics:
+    ledger-events: ledger.events
+    distribution-events: distribution.events
+  from: ${NOTIFICATION_FROM:no-reply@crowdinvest.local}
+  recipient-template: ${NOTIFICATION_RECIPIENT_TEMPLATE:{userId}@users.crowdinvest.local}
+  deduplication-capacity: 10000

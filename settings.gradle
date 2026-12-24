@@ -33,3 +33,6 @@ project(':system-tests').projectDir = file('src/system-tests')
 
 include ':portfolio-service'
 project(':portfolio-service').projectDir = file('src/portfolio-service')
+
+include ':notification-service'
+project(':notification-service').projectDir = file('src/notification-service')
