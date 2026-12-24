@@ -30,6 +30,14 @@ public final class ScoringModel {
                 new Weighted(new Factors.War(200), 3_500)));
     }
 
+    public Map<String, Integer> weights() {
+        Map<String, Integer> weights = new LinkedHashMap<>();
+        for (Weighted entry : factors) {
+            weights.put(entry.factor().name(), entry.weightBp());
+        }
+        return weights;
+    }
+
     public Rating rate(BusinessProfile profile, LocalDate asOf) {
         Objects.requireNonNull(profile, "profile");
         Objects.requireNonNull(asOf, "asOf");

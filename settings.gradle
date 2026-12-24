@@ -30,3 +30,6 @@ project(':psp-stub').projectDir = file('deploy/psp-stub')
 
 include ':system-tests'
 project(':system-tests').projectDir = file('src/system-tests')
+
+include ':portfolio-service'
+project(':portfolio-service').projectDir = file('src/portfolio-service')
