@@ -90,9 +90,43 @@ services:
       timeout: 3s
       retries: 10
 
+  scoring-db:
+    image: postgres:16.16-alpine
+    environment:
+      POSTGRES_DB: ${SCORING_DB_NAME:-scoring}
+      POSTGRES_USER: ${SCORING_DB_USER:-scoring}
+      POSTGRES_PASSWORD: ${SCORING_DB_PASSWORD:-change-me}
+    ports:
+      - "127.0.0.1:${SCORING_DB_PORT:-5436}:5432"
+    volumes:
+      - scoring-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  portfolio-db:
+    image: postgres:16.16-alpine
+    environment:
+      POSTGRES_DB: ${PORTFOLIO_DB_NAME:-portfolio}
+      POSTGRES_USER: ${PORTFOLIO_DB_USER:-portfolio}
+      POSTGRES_PASSWORD: ${PORTFOLIO_DB_PASSWORD:-change-me}
+    ports:
+      - "127.0.0.1:${PORTFOLIO_DB_PORT:-5437}:5432"
+    volumes:
+      - portfolio-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
 volumes:
   kafka-data:
   redis-data:
   matching-db-data:
   ledger-db-data:
   campaign-db-data:
+  scoring-db-data:
+  portfolio-db-data:
