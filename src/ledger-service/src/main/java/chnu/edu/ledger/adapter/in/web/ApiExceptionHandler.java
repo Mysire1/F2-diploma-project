@@ -21,6 +21,7 @@ import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.web.HttpMediaTypeNotSupportedException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.MissingRequestHeaderException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
@@ -45,7 +46,8 @@ public class ApiExceptionHandler {
     }
 
     @ExceptionHandler({HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class,
-        HttpMediaTypeNotSupportedException.class, MissingRequestHeaderException.class})
+        HttpMediaTypeNotSupportedException.class, MissingRequestHeaderException.class,
+        MissingServletRequestParameterException.class})
     ResponseEntity<ProblemDetails> malformed(Exception e, HttpServletRequest request) {
         return entity(request, HttpStatus.BAD_REQUEST, "validation-error", "Некоректний запит", List.of());
     }

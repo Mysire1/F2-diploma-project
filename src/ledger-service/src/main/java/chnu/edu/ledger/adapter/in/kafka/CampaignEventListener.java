@@ -1,6 +1,7 @@
 package chnu.edu.ledger.adapter.in.kafka;
 
 import chnu.edu.ledger.application.InvestmentSagaOrchestrator;
+import chnu.edu.ledger.application.TrancheService;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.io.IOException;
@@ -15,10 +16,13 @@ public class CampaignEventListener {
     static final String INVESTMENT_RESERVED = "InvestmentReserved";
 
     private final InvestmentSagaOrchestrator orchestrator;
+    private final TrancheService tranches;
     private final ObjectMapper objectMapper;
 
-    public CampaignEventListener(InvestmentSagaOrchestrator orchestrator, ObjectMapper objectMapper) {
+    public CampaignEventListener(InvestmentSagaOrchestrator orchestrator, TrancheService tranches,
+                                 ObjectMapper objectMapper) {
         this.orchestrator = orchestrator;
+        this.tranches = tranches;
         this.objectMapper = objectMapper;
     }
 
@@ -26,6 +30,13 @@ public class CampaignEventListener {
             topics = "${ledger.topics.campaign-events}")
     public void onEvent(ConsumerRecord<String, String> record) throws IOException {
         JsonNode event = objectMapper.readTree(record.value());
+        if ("StageApproved".equals(event.path("eventType").asText()) && event.hasNonNull("eventId")) {
+            JsonNode stage = event.path("payload");
+            tranches.release(UUID.fromString(event.path("eventId").asText()), new TrancheService.StageApproved(
+                    UUID.fromString(stage.path("campaignId").asText()), UUID.fromString(stage.path("stageId").asText()),
+                    UUID.fromString(stage.path("issuerUserId").asText()), stage.path("cumulativeTrancheBp").asInt()));
+            return;
+        }
         if (!INVESTMENT_RESERVED.equals(event.path("eventType").asText()) || !event.hasNonNull("eventId")) {
             return;
         }

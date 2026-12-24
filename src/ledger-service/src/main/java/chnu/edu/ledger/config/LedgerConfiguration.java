@@ -6,11 +6,13 @@ import chnu.edu.ledger.adapter.out.payment.PaymentProviderClient;
 import chnu.edu.ledger.application.InvestmentSagaOrchestrator;
 import chnu.edu.ledger.application.SettlementRejectedException;
 import chnu.edu.ledger.application.SettlementService;
+import chnu.edu.ledger.application.TrancheService;
 import chnu.edu.ledger.application.port.EventPublisher;
 import chnu.edu.ledger.application.port.LedgerRepository;
 import chnu.edu.ledger.application.port.PaymentGateway;
 import chnu.edu.ledger.application.port.ProcessedMessages;
 import chnu.edu.ledger.application.port.SagaRepository;
+import chnu.edu.ledger.application.port.TrancheRepository;
 import chnu.edu.ledger.application.port.TransactionRunner;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
@@ -60,6 +62,13 @@ public class LedgerConfiguration {
     SettlementService settlementService(LedgerRepository ledger, ProcessedMessages processed, EventPublisher events,
                                         TransactionRunner transactions, UuidV7Generator ids, Clock clock) {
         return new SettlementService(ledger, processed, events, transactions, ids, clock);
+    }
+
+    @Bean
+    TrancheService trancheService(LedgerRepository ledger, TrancheRepository tranches, ProcessedMessages processed,
+                                  EventPublisher events, TransactionRunner transactions, UuidV7Generator ids,
+                                  Clock clock) {
+        return new TrancheService(ledger, tranches, processed, events, transactions, ids, clock);
     }
 
     @Bean
