@@ -126,7 +126,7 @@
 - **SRS:** FUN-06–09, PERF-05.
 - **Записка:** 3.7 «Реалізація скорингу та формування портфеля».
 
-### [ ] M5.6. Distribution і Notification Service
+### [x] M5.6. Distribution і Notification Service
 
 - Distribution: фіксація реєстру власників на дату (`holder_snapshots`), нарахування виплат методом найбільшого залишку, виплати через psp-stub, перевірка суми перед `COMPLETED`.
 - Notification: споживач доменних подій, листи через SMTP (Mailpit у Docker Compose), затримка ≤ 60 с.

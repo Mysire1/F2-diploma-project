@@ -6,9 +6,9 @@ info:
     Міжсервісні контракти платформи краудінвестингу.
 
     - Зовнішній контур: Web UI → API Gateway → Campaign Service, Matching Engine Service,
-      Scoring Service, Portfolio Service.
+      Scoring Service, Portfolio Service, Distribution Service.
     - Внутрішній контур: Matching Engine Service → Ledger & Escrow Service,
-      Portfolio Service → Scoring Service.
+      Portfolio Service → Scoring Service, Distribution Service → Ledger & Escrow Service.
     - Вебхуки: Платіжний провайдер → API Gateway → Ledger & Escrow Service.
 
     Максимальний розмір тіла запиту — 16 КіБ (фільтр RequestSize в API Gateway); більший запит
@@ -38,6 +38,8 @@ tags:
     description: Рейтинг і моделювання дохідності кампаній (Scoring Service, SRS-FUN-06, SRS-FUN-07)
   - name: Portfolio
     description: Профіль ризику і пропозиція портфеля (Portfolio Service, SRS-FUN-08, SRS-FUN-09)
+  - name: Distributions
+    description: Розподіл прибутку між власниками часток (Distribution Service, SRS-FUN-17, SRS-FUN-18)
   - name: Webhooks
     description: Вебхуки платіжного провайдера (Ledger & Escrow Service, SRS-FUN-05)
 security:
@@ -602,6 +604,118 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/CampaignOfferList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/campaigns/{campaignId}/distributions:
+    post:
+      tags: [Distributions]
+      operationId: createDistribution
+      summary: Розподіл прибутку кампанії між власниками часток
+      description: |
+        Емітент кампанії (або адміністратор) ініціює розподіл суми між власниками часток на дату фіксації
+        реєстру (SRS-FUN-17, SRS-FUN-18, алгоритм 2.6.6). Кампанія повинна бути в стані DISTRIBUTION.
+        Розподіл виконується асинхронно: реєстр власників запитується в Ledger & Escrow Service, виплати
+        здійснюються через платіжного провайдера, після чого розподіл переходить у COMPLETED (IM-22).
+        Для чужої кампанії повертається 404.
+      parameters:
+        - $ref: '#/components/parameters/CampaignId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateDistributionRequest'
+      responses:
+        '202':
+          description: Розподіл прийнято
+          headers:
+            Location:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Distribution'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/distributions/{distributionId}:
+    get:
+      tags: [Distributions]
+      operationId: getDistribution
+      summary: Стан розподілу прибутку
+      description: Роль issuer (емітент кампанії) або admin; для чужого розподілу повертається 404.
+      parameters:
+        - name: distributionId
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      responses:
+        '200':
+          description: Розподіл
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Distribution'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /internal/v1/instruments/{instrumentId}/holders:
+    get:
+      tags: [Reservations]
+      operationId: getHolderRegister
+      summary: Реєстр власників часток інструмента на момент часу
+      description: |
+        Внутрішня операція для Distribution Service: сума часток на рахунках SHARES і RESERVED_SHARES
+        кожного власника за проводками, створеними до asOf (SRS-FUN-17, IM-22). Роль service.
+      parameters:
+        - $ref: '#/components/parameters/InstrumentId'
+        - name: asOf
+          in: query
+          required: true
+          schema:
+            type: string
+            format: date-time
+      responses:
+        '200':
+          description: Реєстр власників
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HolderRegister'
+        '400':
+          $ref: '#/components/responses/BadRequest'
         '401':
           $ref: '#/components/responses/Unauthorized'
         '403':
@@ -1175,6 +1289,75 @@ components:
         amountMinor:
           type: integer
           format: int64
+    CreateDistributionRequest:
+      type: object
+      additionalProperties: false
+      required: [amountMinor, recordDate]
+      properties:
+        amountMinor:
+          type: integer
+          format: int64
+          minimum: 0
+          maximum: 100000000000
+          description: Сума до розподілу, копійки
+        recordDate:
+          type: string
+          format: date
+          description: Дата фіксації реєстру власників (не пізніше поточної дати)
+    Distribution:
+      type: object
+      required: [id, campaignId, amountMinor, recordDate, status, totalShares, holders, paidMinor, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        campaignId:
+          type: string
+          format: uuid
+        amountMinor:
+          type: integer
+          format: int64
+        recordDate:
+          type: string
+          format: date
+        status:
+          type: string
+          enum: [PREPARED, PAYING, COMPLETED, FAILED]
+        totalShares:
+          type: integer
+          format: int64
+        holders:
+          type: integer
+          format: int32
+        paidMinor:
+          type: integer
+          format: int64
+        createdAt:
+          type: string
+          format: date-time
+    HolderRegister:
+      type: object
+      required: [instrumentId, asOf, holders]
+      properties:
+        instrumentId:
+          type: string
+          format: uuid
+        asOf:
+          type: string
+          format: date-time
+        holders:
+          type: array
+          items:
+            type: object
+            required: [holderId, shares]
+            properties:
+              holderId:
+                type: string
+                format: uuid
+              shares:
+                type: integer
+                format: int64
+                minimum: 1
     ProblemDetails:
       type: object
       description: RFC 9457 Problem Details

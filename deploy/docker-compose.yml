@@ -122,6 +122,28 @@ services:
       timeout: 3s
       retries: 10
 
+  distribution-db:
+    image: postgres:16.16-alpine
+    environment:
+      POSTGRES_DB: ${DISTRIBUTION_DB_NAME:-distribution}
+      POSTGRES_USER: ${DISTRIBUTION_DB_USER:-distribution}
+      POSTGRES_PASSWORD: ${DISTRIBUTION_DB_PASSWORD:-change-me}
+    ports:
+      - "127.0.0.1:${DISTRIBUTION_DB_PORT:-5438}:5432"
+    volumes:
+      - distribution-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  mailpit:
+    image: axllent/mailpit:v1.35.1
+    ports:
+      - "127.0.0.1:${MAILPIT_SMTP_PORT:-1025}:1025"
+      - "127.0.0.1:${MAILPIT_UI_PORT:-8025}:8025"
+
 volumes:
   kafka-data:
   redis-data:
@@ -130,3 +152,4 @@ volumes:
   campaign-db-data:
   scoring-db-data:
   portfolio-db-data:
+  distribution-db-data:
