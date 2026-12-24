@@ -5,8 +5,10 @@ info:
   description: |
     Міжсервісні контракти платформи краудінвестингу.
 
-    - Зовнішній контур: Web UI → API Gateway → Campaign Service, Matching Engine Service.
-    - Внутрішній контур: Matching Engine Service → Ledger & Escrow Service.
+    - Зовнішній контур: Web UI → API Gateway → Campaign Service, Matching Engine Service,
+      Scoring Service, Portfolio Service.
+    - Внутрішній контур: Matching Engine Service → Ledger & Escrow Service,
+      Portfolio Service → Scoring Service.
     - Вебхуки: Платіжний провайдер → API Gateway → Ledger & Escrow Service.
 
     Максимальний розмір тіла запиту — 16 КіБ (фільтр RequestSize в API Gateway); більший запит
@@ -32,6 +34,10 @@ tags:
     description: Заявки вторинного ринку (Matching Engine Service, SRS-FUN-14 – SRS-FUN-16)
   - name: Reservations
     description: Внутрішнє резервування коштів і часток (Ledger & Escrow Service, SRS-FUN-14)
+  - name: Scoring
+    description: Рейтинг і моделювання дохідності кампаній (Scoring Service, SRS-FUN-06, SRS-FUN-07)
+  - name: Portfolio
+    description: Профіль ризику і пропозиція портфеля (Portfolio Service, SRS-FUN-08, SRS-FUN-09)
   - name: Webhooks
     description: Вебхуки платіжного провайдера (Ledger & Escrow Service, SRS-FUN-05)
 security:
@@ -398,6 +404,210 @@ paths:
           $ref: '#/components/responses/InternalError'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/campaigns/{campaignId}/scoring-profile:
+    put:
+      tags: [Scoring]
+      operationId: putScoringProfile
+      summary: Збереження даних бізнесу для скорингу кампанії
+      description: |
+        Адміністратор платформи вносить перевірені дані бізнесу й умови контракту кампанії (IM-21).
+        Повторний запит замінює дані; збережена оцінка кампанії перераховується під час наступного запиту.
+      parameters:
+        - $ref: '#/components/parameters/CampaignId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ScoringProfileRequest'
+      responses:
+        '200':
+          description: Дані збережено
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ScoringProfile'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/campaigns/{campaignId}/assessment:
+    get:
+      tags: [Scoring]
+      operationId: getCampaignAssessment
+      summary: Рейтинг кампанії і результати моделювання Монте-Карло
+      description: |
+        Бальна оцінка ризику (SRS-FUN-06) і моделювання дохідності з 10 000 сценаріїв (SRS-FUN-07).
+        Дані про погодні й воєнні ризики регіону запитуються в джерел з тайм-аутом 2 с. Якщо джерело
+        недоступне, повертається остання збережена оцінка з ознакою stale = true; якщо її немає — 503.
+        Ролі investor, issuer, admin.
+      parameters:
+        - $ref: '#/components/parameters/CampaignId'
+      responses:
+        '200':
+          description: Оцінка кампанії
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CampaignAssessment'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/risk-questionnaire:
+    get:
+      tags: [Portfolio]
+      operationId: getRiskQuestionnaire
+      summary: Опитувальник профілю ризику інвестора
+      description: Питання і варіанти відповідей опитувальника (SRS-FUN-08). Роль investor.
+      responses:
+        '200':
+          description: Опитувальник
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RiskQuestionnaire'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/risk-profile:
+    get:
+      tags: [Portfolio]
+      operationId: getRiskProfile
+      summary: Профіль ризику поточного інвестора
+      description: Роль investor. Якщо опитувальник не пройдено, повертається 404.
+      responses:
+        '200':
+          description: Профіль ризику
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RiskProfile'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    put:
+      tags: [Portfolio]
+      operationId: putRiskProfile
+      summary: Визначення профілю ризику за відповідями опитувальника
+      description: |
+        Профіль ризику (консервативний, помірний, агресивний) визначається сумою балів відповідей
+        (SRS-FUN-08, алгоритм 2.6.8). Повторне проходження замінює профіль. Роль investor.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RiskAnswers'
+      responses:
+        '200':
+          description: Профіль ризику
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RiskProfile'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/portfolio-proposals:
+    post:
+      tags: [Portfolio]
+      operationId: createPortfolioProposal
+      summary: Пропозиція розподілу суми між кампаніями
+      description: |
+        Розподіляє суму між кампаніями в стані FUNDRAISING, рейтинг яких відповідає профілю ризику
+        інвестора (SRS-FUN-09, алгоритм 2.6.8). Пропозиція не створює інвестицій і не змінює стан.
+        Рейтинги запитуються в Scoring Service з тайм-аутом 2 с і Circuit Breaker (SRS-NFR-REL-06).
+        Якщо профіль ризику не визначено — 422. Роль investor.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PortfolioProposalRequest'
+      responses:
+        '200':
+          description: Пропозиція розподілу
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PortfolioProposal'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+  /internal/v1/assessments:
+    get:
+      tags: [Scoring]
+      operationId: listFundraisingAssessments
+      summary: Оцінки кампаній, що збирають кошти
+      description: |
+        Внутрішня операція для Portfolio Service: оцінки всіх кампаній у стані FUNDRAISING, для яких
+        збережено дані скорингу. Кампанія, оцінку якої не вдалося отримати, пропускається. Роль service.
+      responses:
+        '200':
+          description: Оцінки кампаній
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CampaignOfferList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '500':
+          $ref: '#/components/responses/InternalError'
 components:
   securitySchemes:
     bearerAuth:
@@ -694,6 +904,277 @@ components:
         occurredAt:
           type: string
           format: date-time
+    ScoringProfileRequest:
+      type: object
+      additionalProperties: false
+      required: [foundedOn, annualRevenueMinor, industryCode, regionCode, targetReturnBp, returnCapBp]
+      properties:
+        foundedOn:
+          type: string
+          format: date
+        annualRevenueMinor:
+          type: integer
+          format: int64
+          minimum: 0
+          description: Річна виручка в копійках
+        industryCode:
+          type: string
+          pattern: '^[0-9]{2}(\.[0-9]{1,2})?$'
+          description: Код КВЕД
+          example: '01.11'
+        regionCode:
+          type: string
+          pattern: '^UA-[0-9]{2}$'
+          description: Код регіону ISO 3166-2
+          example: UA-73
+        targetReturnBp:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 10000
+          description: Цільова дохідність контракту, базисні пункти
+        returnCapBp:
+          type: integer
+          format: int32
+          minimum: 10000
+          maximum: 50000
+          description: Мультиплікатор повернення, базисні пункти (10000 = 1,0)
+    ScoringProfile:
+      type: object
+      required: [campaignId, foundedOn, annualRevenueMinor, industryCode, regionCode, targetReturnBp, returnCapBp,
+                 updatedAt]
+      properties:
+        campaignId:
+          type: string
+          format: uuid
+        foundedOn:
+          type: string
+          format: date
+        annualRevenueMinor:
+          type: integer
+          format: int64
+        industryCode:
+          type: string
+        regionCode:
+          type: string
+        targetReturnBp:
+          type: integer
+          format: int32
+        returnCapBp:
+          type: integer
+          format: int32
+        updatedAt:
+          type: string
+          format: date-time
+    CampaignAssessment:
+      type: object
+      required: [campaignId, score, ratingClass, factors, simulation, computedAt, stale]
+      properties:
+        campaignId:
+          type: string
+          format: uuid
+        score:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 10000
+        ratingClass:
+          $ref: '#/components/schemas/RatingClass'
+        factors:
+          type: array
+          items:
+            $ref: '#/components/schemas/FactorScore'
+        simulation:
+          $ref: '#/components/schemas/ReturnSimulation'
+        computedAt:
+          type: string
+          format: date-time
+        stale:
+          type: boolean
+          description: true, якщо джерело даних про ризики недоступне і повернуто збережену оцінку
+    RatingClass:
+      type: string
+      enum: [A, B, C, D]
+    FactorScore:
+      type: object
+      required: [name, score, weightBp]
+      properties:
+        name:
+          type: string
+          enum: [history, size, industry, weather, war]
+        score:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 10000
+        weightBp:
+          type: integer
+          format: int32
+    ReturnSimulation:
+      type: object
+      required: [scenarios, expectedReturnBp, lossProbabilityBp, valueAtRisk95Bp]
+      properties:
+        scenarios:
+          type: integer
+          format: int32
+        expectedReturnBp:
+          type: integer
+          format: int32
+          description: Очікувана дохідність, базисні пункти
+        lossProbabilityBp:
+          type: integer
+          format: int32
+          description: Імовірність збитку, базисні пункти
+        valueAtRisk95Bp:
+          type: integer
+          format: int32
+          description: Value at Risk з довірчим рівнем 95 %, базисні пункти
+    CampaignOfferList:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CampaignOffer'
+    CampaignOffer:
+      type: object
+      required: [campaignId, sharePriceMinor, score, ratingClass, expectedReturnBp, lossProbabilityBp]
+      properties:
+        campaignId:
+          type: string
+          format: uuid
+        title:
+          type: string
+          maxLength: 200
+        sharePriceMinor:
+          type: integer
+          format: int64
+          minimum: 1
+        score:
+          type: integer
+          format: int32
+        ratingClass:
+          $ref: '#/components/schemas/RatingClass'
+        expectedReturnBp:
+          type: integer
+          format: int32
+        lossProbabilityBp:
+          type: integer
+          format: int32
+    RiskQuestionnaire:
+      type: object
+      required: [version, questions]
+      properties:
+        version:
+          type: integer
+          format: int32
+        questions:
+          type: array
+          items:
+            type: object
+            required: [id, text, options]
+            properties:
+              id:
+                type: string
+              text:
+                type: string
+              options:
+                type: array
+                items:
+                  type: object
+                  required: [value, text]
+                  properties:
+                    value:
+                      type: integer
+                      format: int32
+                    text:
+                      type: string
+    RiskAnswers:
+      type: object
+      additionalProperties: false
+      required: [answers]
+      properties:
+        answers:
+          type: array
+          description: Значення відповідей у порядку питань опитувальника
+          minItems: 5
+          maxItems: 5
+          items:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 3
+    RiskProfile:
+      type: object
+      required: [profile, score, questionnaireVersion, answeredAt]
+      properties:
+        profile:
+          $ref: '#/components/schemas/RiskProfileType'
+        score:
+          type: integer
+          format: int32
+          minimum: 5
+          maximum: 15
+        questionnaireVersion:
+          type: integer
+          format: int32
+        answeredAt:
+          type: string
+          format: date-time
+    RiskProfileType:
+      type: string
+      enum: [CONSERVATIVE, MODERATE, AGGRESSIVE]
+    PortfolioProposalRequest:
+      type: object
+      additionalProperties: false
+      required: [amountMinor]
+      properties:
+        amountMinor:
+          type: integer
+          format: int64
+          minimum: 100000
+          maximum: 100000000
+    PortfolioProposal:
+      type: object
+      required: [profile, amountMinor, allocatedMinor, allocations]
+      properties:
+        profile:
+          $ref: '#/components/schemas/RiskProfileType'
+        amountMinor:
+          type: integer
+          format: int64
+        allocatedMinor:
+          type: integer
+          format: int64
+          description: Розподілена сума; решта не розподіляється через кратність ціні частки
+        allocations:
+          type: array
+          items:
+            $ref: '#/components/schemas/PortfolioAllocation'
+    PortfolioAllocation:
+      type: object
+      required: [campaignId, ratingClass, score, sharePriceMinor, shares, amountMinor]
+      properties:
+        campaignId:
+          type: string
+          format: uuid
+        title:
+          type: string
+        ratingClass:
+          $ref: '#/components/schemas/RatingClass'
+        score:
+          type: integer
+          format: int32
+        sharePriceMinor:
+          type: integer
+          format: int64
+        shares:
+          type: integer
+          format: int64
+        amountMinor:
+          type: integer
+          format: int64
     ProblemDetails:
       type: object
       description: RFC 9457 Problem Details
