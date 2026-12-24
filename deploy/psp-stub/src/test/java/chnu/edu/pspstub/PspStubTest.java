@@ -203,4 +203,36 @@ class PspStubTest {
             throw new IllegalStateException(e);
         }
     }
+
+    @Test
+    @DisplayName("POST /payouts is idempotent by payoutRef and rejects a different amount for the same reference")
+    void payouts() throws Exception {
+        HttpHeaders headers = new HttpHeaders();
+        headers.set("X-Api-Key", API_KEY);
+        headers.set("Content-Type", "application/json");
+        UUID beneficiary = UUID.randomUUID();
+        Map<String, Object> body = Map.of("payoutRef", "dist-1:" + beneficiary, "beneficiaryId", beneficiary,
+                "amountMinor", 3_334);
+
+        ResponseEntity<String> first = rest.exchange("/payouts", HttpMethod.POST, new HttpEntity<>(body, headers),
+                String.class);
+        ResponseEntity<String> again = rest.exchange("/payouts", HttpMethod.POST, new HttpEntity<>(body, headers),
+                String.class);
+        ResponseEntity<String> mismatch = rest.exchange("/payouts", HttpMethod.POST, new HttpEntity<>(Map.of(
+                "payoutRef", "dist-1:" + beneficiary, "beneficiaryId", beneficiary, "amountMinor", 1), headers),
+                String.class);
+        ResponseEntity<String> stored = rest.exchange("/payouts/dist-1:" + beneficiary, HttpMethod.GET,
+                new HttpEntity<>(headers), String.class);
+
+        assertThat(first.getStatusCode().value()).isEqualTo(201);
+        assertThat(again.getStatusCode().value()).isEqualTo(200);
+        assertThat(JSON.readTree(again.getBody()).path("payoutId")).isEqualTo(JSON.readTree(first.getBody())
+                .path("payoutId"));
+        assertThat(mismatch.getStatusCode().value()).isEqualTo(409);
+        assertThat(JSON.readTree(stored.getBody()).path("status").asText()).isEqualTo("PAID");
+        faults.set(new PspProperties.FaultSettings(Duration.ZERO, true, false, false));
+        assertThat(rest.exchange("/payouts", HttpMethod.POST, new HttpEntity<>(Map.of("payoutRef", "x",
+                "beneficiaryId", beneficiary, "amountMinor", 1), headers), String.class).getStatusCode().value())
+                .isEqualTo(503);
+    }
 }
