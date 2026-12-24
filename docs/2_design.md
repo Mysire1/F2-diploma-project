@@ -417,6 +417,9 @@ flowchart TB
 | Web UI → API Gateway → Campaign Service | `POST /api/v1/campaigns/{campaignId}/investments`, `GET /api/v1/investments`, `GET /api/v1/investments/{investmentId}` | [SRS-FUN-04](srs.md#srs-fun-04), [SRS-FUN-05](srs.md#srs-fun-05), [SRS-NFR-REL-07](srs.md#srs-nfr-rel-07) |
 | Web UI → API Gateway → Campaign Service | `PUT /api/v1/campaigns/{campaignId}/stages/{stageId}/decision` | [SRS-FUN-12](srs.md#srs-fun-12) |
 | Web UI → API Gateway → Matching Engine Service | `POST /api/v1/instruments/{instrumentId}/orders`, `DELETE /api/v1/instruments/{instrumentId}/orders/{orderId}` | [SRS-FUN-14](srs.md#srs-fun-14)–[SRS-FUN-16](srs.md#srs-fun-16) |
+| Web UI → API Gateway → Scoring Service | `PUT /api/v1/campaigns/{campaignId}/scoring-profile`, `GET /api/v1/campaigns/{campaignId}/assessment` (IM-21) | [SRS-FUN-06](srs.md#srs-fun-06), [SRS-FUN-07](srs.md#srs-fun-07) |
+| Web UI → API Gateway → Portfolio Service | `GET /api/v1/risk-questionnaire`, `GET` і `PUT /api/v1/risk-profile`, `POST /api/v1/portfolio-proposals` (IM-21) | [SRS-FUN-08](srs.md#srs-fun-08), [SRS-FUN-09](srs.md#srs-fun-09) |
+| Portfolio Service → Scoring Service | `GET /internal/v1/assessments` (IM-21) | [SRS-FUN-09](srs.md#srs-fun-09), [SRS-NFR-REL-06](srs.md#srs-nfr-rel-06) |
 | Платіжний провайдер → API Gateway → Ledger & Escrow Service | `POST /api/v1/webhooks/payments` | [SRS-FUN-05](srs.md#srs-fun-05), [SRS-NFR-REL-02](srs.md#srs-nfr-rel-02) |
 | Matching Engine Service → Ledger & Escrow Service | `POST /internal/v1/reservations`, `DELETE /internal/v1/reservations/{orderId}` | [SRS-FUN-14](srs.md#srs-fun-14), [SRS-NFR-REL-06](srs.md#srs-nfr-rel-06) |
 
@@ -446,6 +449,12 @@ flowchart TB
 | API-REQ-07 | `POST` | `/api/v1/webhooks/payments` | header `X-Signature: hex(64)`, `X-Timestamp: int64`; body `PaymentWebhookEvent {eventId: uuid, paymentId: string(≤64), investmentId: uuid, status: SUCCEEDED/FAILED, amountMinor: int64, occurredAt: date-time}` | Прийняти статус платежу від провайдера (`handlePaymentWebhook`) | Ledger & Escrow Service | — (підпис HMAC) | 204, 400, 401, 413, 500, 503 |
 | API-INT-01 | `POST` | `/internal/v1/reservations` | body `CreateReservationRequest {orderId: uuid, ownerId: uuid, instrumentId: uuid, side: BUY/SELL, amount: int64}` | Зарезервувати кошти або частки під заявку (`createReservation`) | Ledger & Escrow Service | service | 200, 201, 400, 401, 403, 413, 422, 500, 503 |
 | API-INT-02 | `DELETE` | `/internal/v1/reservations/{orderId}` | path `orderId: uuid` | Звільнити резерв заявки (`releaseReservation`) | Ledger & Escrow Service | service | 200, 400, 401, 403, 404, 409, 500 |
+| API-REQ-08 | `PUT` | `/api/v1/campaigns/{campaignId}/scoring-profile` | path `campaignId: uuid`; body `ScoringProfileRequest {foundedOn: date, annualRevenueMinor: int64 ≥ 0, industryCode: КВЕД, regionCode: UA-NN, targetReturnBp: 0..10000, returnCapBp: 10000..50000}` | Зберегти дані бізнесу для скорингу (`putScoringProfile`) | Scoring Service | admin | 200, 400, 401, 403, 413, 429, 500 |
+| API-REQ-09 | `GET` | `/api/v1/campaigns/{campaignId}/assessment` | path `campaignId: uuid` | Рейтинг і результати моделювання Монте-Карло (`getCampaignAssessment`) | Scoring Service | investor, issuer, admin | 200, 400, 401, 403, 404, 429, 500, 503 |
+| API-REQ-10 | `GET` | `/api/v1/risk-questionnaire` | — | Опитувальник профілю ризику (`getRiskQuestionnaire`) | Portfolio Service | investor | 200, 401, 403, 429, 500 |
+| API-REQ-11 | `GET`, `PUT` | `/api/v1/risk-profile` | body `RiskAnswers {answers: int32[5], 1..3}` для `PUT` | Отримати або визначити профіль ризику (`getRiskProfile`, `putRiskProfile`) | Portfolio Service | investor | 200, 400, 401, 403, 404, 413, 429, 500 |
+| API-REQ-12 | `POST` | `/api/v1/portfolio-proposals` | body `PortfolioProposalRequest {amountMinor: int64, 100000..100000000}` | Пропозиція розподілу суми між кампаніями (`createPortfolioProposal`) | Portfolio Service | investor | 200, 400, 401, 403, 413, 422, 429, 500, 503 |
+| API-INT-03 | `GET` | `/internal/v1/assessments` | — | Оцінки кампаній у стані `FUNDRAISING` (`listFundraisingAssessments`) | Scoring Service | service | 200, 401, 403, 500 |
 
 Канал, що не описується OpenAPI 3.0:
 
@@ -952,6 +961,25 @@ flowchart TD
 
 **Обробка крайових випадків.** Ваги, що не дають у сумі 10 000, і частки поза діапазоном від 0 до 10 000 б. п. відхиляються під час створення моделі. За нульових волатильностей і `PD = 0` дохідність кожного сценарію дорівнює `r`; за `PD = 1` — `ρ − 1`. Обчислення не стосуються грошових сум, тому виконуються в типі `double`, а результати округлюються до базисних пунктів.
 
+**Параметри моделювання і кешування.** Параметри прототипу за замовчуванням (IM-21): `σ_V = 2000` б. п., `σ_P = 1500` б. п., `PD_max = 3000` б. п., `ρ = 3000` б. п., `N = 10 000`; seed обчислюється з ідентифікатора кампанії, тому повторний розрахунок дає той самий результат. Дані про погодні й воєнні ризики регіону запитуються в джерел з тайм-аутом 2 с; результат зберігається в Scoring DB на 1 год або до зміни даних бізнесу. Якщо джерело не відповіло, повертається збережена оцінка з ознакою `stale`, а за її відсутності — 503.
+
+### 2.6.8. Алгоритм визначення профілю ризику і розподілу суми між кампаніями
+
+Підрозділ доповнено під час реалізації (IM-21): Розділ 1 і SRS ([SRS-FUN-08](srs.md#srs-fun-08), [SRS-FUN-09](srs.md#srs-fun-09)) визначали три профілі ризику, але не містили питань опитувальника, правила визначення профілю і правила розподілу суми.
+
+**Профіль ризику.** Опитувальник містить 5 питань (строк вкладення, допустиме тимчасове зменшення вкладення, досвід інвестування, частка заощаджень, реакція на зниження вартості на 15 %), кожне з трьома варіантами відповіді, що оцінюються балами 1, 2 і 3. Сума балів `S ∈ [5..15]` визначає профіль: `S ≤ 8` — консервативний, `S ≤ 11` — помірний, інакше — агресивний.
+
+**Розподіл суми.** Вхідні дані: сума `A` у копійках (`A_min = 100000 ≤ A ≤ A_max = 100000000`), профіль `P`, множина пропозицій `O` — кампаній у стані `FUNDRAISING` з балом рейтингу `s`, класом `g` і ціною частки `p`.
+
+1. `E := {o ∈ O : g(o) ∈ G(P), s(o) > 0, p(o) ≤ A}`, де `G(консервативний) = {A}`, `G(помірний) = {A, B}`, `G(агресивний) = {A, B, C}`; кампанії класу D не пропонуються.
+2. Упорядкувати `E` за спаданням `s`, за рівності — за ідентифікатором; залишити не більше `K = 5` перших.
+3. Для кожної кампанії: `a_i := ⌊A · s_i / Σ s⌋`, `n_i := ⌊a_i / p_i⌋`.
+4. Якщо для деякої кампанії `n_i · p_i < A_min`, вилучити з `E` таку кампанію з найменшим балом і повернутися до кроку 3. Якщо `E = ∅`, повернути порожню пропозицію.
+5. `L := A − Σ n_i · p_i`. Поки існує кампанія з `p_i ≤ L`: у порядку спадання залишків `a_i − n_i · p_i` для кожної кампанії, якщо `p_i ≤ L`, то `n_i := n_i + 1`, `L := L − p_i`.
+6. Повернути частки `n_i`, суми `n_i · p_i` і розподілену суму `A − L`.
+
+Усі обчислення виконуються в цілих числах (копійках), множення — з контролем переповнення. Результат — рекомендація: інвестиції створюються окремо через API-REQ-01, і Campaign Service перевіряє залишок кампанії. Нерозподілений залишок `L` менший за ціну частки кожної обраної кампанії.
+
 ## 2.7. Проєктування та документування моделей даних
 
 Шар збереження даних реалізовано за принципом Database per Service: кожен сервіс володіє власною базою PostgreSQL 16, а посилання між базами різних сервісів є логічними (ідентифікатор UUID без зовнішнього ключа). Узгодженість між базами забезпечується подіями Kafka через Transactional Outbox ([ADR-001](adr/0001-choice-of-technology.md)). Нижче наведено схеми баз, задіяних у критичних сценаріях: Campaign DB, Ledger DB, Matching Snapshot DB і Distribution DB, а також структуру ключів Redis.
@@ -1295,9 +1323,66 @@ classDiagram
 
 Для `postings`, `journal_entries` і `campaign_transitions` передбачено декларативне секціонування за місяцем (`PARTITION BY RANGE (created_at)`, первинний ключ `(id, created_at)`) після досягнення 10 млн рядків, що обмежує розмір індексів і прискорює архівування.
 
+### 2.7.6. Scoring DB і Portfolio DB
+
+Схеми додано під час реалізації (IM-21).
+
+```mermaid
+erDiagram
+  CAMPAIGNS ||--o| SCORING_PROFILES : "дані скорингу"
+  SCORING_PROFILES ||--o| ASSESSMENTS : "збережена оцінка"
+
+  CAMPAIGNS {
+    uuid campaign_id PK "з події CampaignStatusChanged"
+    varchar status "32"
+    varchar title "200"
+    bigint share_price_minor
+    timestamptz updated_at
+  }
+  SCORING_PROFILES {
+    uuid campaign_id PK
+    date founded_on
+    bigint annual_revenue_minor
+    varchar industry_code "16, КВЕД"
+    varchar region_code "8, ISO 3166-2"
+    int target_return_bp
+    int return_cap_bp
+    timestamptz updated_at
+    int version
+  }
+  ASSESSMENTS {
+    uuid campaign_id PK, FK
+    int score
+    char rating_class "A, B, C, D"
+    jsonb factor_scores
+    int scenarios
+    int expected_return_bp
+    int loss_probability_bp
+    int value_at_risk_95_bp
+    timestamptz computed_at
+  }
+  RISK_PROFILES {
+    uuid investor_id PK "sub користувача"
+    risk_profile profile "CONSERVATIVE, MODERATE, AGGRESSIVE"
+    smallint score "5..15"
+    jsonb answers
+    int questionnaire_version
+    timestamptz answered_at
+    int version
+  }
+```
+
+| Таблиця | База | Призначення | Ключові обмеження |
+| --- | --- | --- | --- |
+| `campaigns` | Scoring DB | Стан, назва і ціна частки кампанії з подій `CampaignStatusChanged`; потрібні для переліку кампаній, що збирають кошти | `CHECK (share_price_minor > 0)`; індекс за `status` |
+| `scoring_profiles` | Scoring DB | Перевірені адміністратором дані бізнесу й умови контракту ([SRS-FUN-06](srs.md#srs-fun-06)) | `CHECK` діапазонів `target_return_bp` і `return_cap_bp` |
+| `assessments` | Scoring DB | Збережена оцінка (кеш) рейтингу і моделювання ([SRS-FUN-07](srs.md#srs-fun-07)) | `CHECK (rating_class IN ('A', 'B', 'C', 'D'))` |
+| `processed_messages` | Scoring DB | Idempotent Consumer подій кампаній ([SRS-NFR-REL-02](srs.md#srs-nfr-rel-02)) | PK `(consumer_group, message_id)` |
+| `risk_profiles` | Portfolio DB | Профіль ризику інвестора ([SRS-FUN-08](srs.md#srs-fun-08)) | `CHECK (score BETWEEN 5 AND 15)` |
+
 ## 2.8. Інтеграційний аудит та висновок про готовність архітектури до реалізації
 
-Проведено перехресну звірку схем даних (2.7), контрактів API (2.5), сценаріїв прецедентів і алгоритмів (2.6). Під час першої звірки виявлено та усунено розбіжності IM-1–IM-5; під час специфікації прецедентів і топології маршрутів — IM-6–IM-9; під час реалізації (Розділ 3) — IM-10–IM-20.
+Проведено перехресну звірку схем даних (2.7), контрактів API (2.5), сценаріїв прецедентів і алгоритмів (2.6). Під час першої звірки виявлено та усунено розбіжності IM-1–IM-5; під час специфікації прецедентів і топології маршрутів — IM-6–IM-9; під час реалізації (Розділ 3) — IM-10–IM-21.
 
 | Код | Розбіжність | Артефакти | Виправлення |
 | --- | --- | --- | --- |
@@ -1321,3 +1406,4 @@ classDiagram
 | IM-18 | UC-01 і алгоритм 2.6.5 проводили інвестицію лише грошима (`ESCROW +a`, `CLEARING −a`), але не зараховували інвестору частки; без рахунку `SHARES` інвестор не може продати частки на вторинному ринку (UC-02, SRS-FUN-14) | UC-01 ↔ 2.6.5 ↔ UC-02 ↔ БД | Під час реалізації віхи M5.3 проводка інвестиції доповнена випуском часток: `SHARES` інвестора `+n`, кліринговий рахунок у частках кампанії `−n` (IM-16), де `n = a / share_price`; усі чотири проводки входять в одну операцію `INVESTMENT` |
 | IM-19 | Проєкт не визначав, де зберігаються дані, потрібні Saga після перезапуску (інвестор, кількість часток, адреса оплати, час наступної спроби), і як позначається «ручна перевірка» за розбіжності суми вебхука (2.4.5): у `saga_status` такого стану немає | 2.4.5 ↔ 2.6.5 ↔ БД | Під час реалізації віхи M5.3 ці дані записуються в `saga_instances.payload`; ручна перевірка позначається кроком `current_step = 'MANUAL_REVIEW'` без зміни `status`, і планувальник дедлайнів таку Saga пропускає |
 | IM-20 | Звільнення залишку резерву за викликом `DELETE` від рушія не впорядковане з розрахунком угод: якщо `DELETE` надходить раніше, ніж Ledger розрахує угоди заявки, для розрахунку не залишається резерву. Подія `TradeExecuted` не містила лімітної ціни покупця, тому повернення різниці ціни для кожної угоди (UC-02, крок 7) було неможливим; схема `reservations` не зберігала використану частину резерву | UC-02 ↔ API-INT-02 ↔ БД | Під час реалізації віхи M5.4 Ledger звільняє залишок резерву за подіями `OrderCancelled` і `OrderRejected` з `matching.events` у порядку журналу рушія; у `TradeExecuted` додано `buyPriceMinor`, у `reservations` — стовпець `consumed` ([ADR-003](adr/0003-reservation-release-from-event-stream.md)) |
+| IM-21 | Для Scoring Service і Portfolio Service (C4, рівень 2) не було операцій у контракті й карті маршрутів 2.5.1, схем Scoring DB і Portfolio DB, джерела даних про бізнес для скорингу, питань опитувальника, правила визначення профілю і алгоритму розподілу суми ([SRS-FUN-06](srs.md#srs-fun-06)–[SRS-FUN-09](srs.md#srs-fun-09)); параметри моделювання 2.6.7 не мали значень за замовчуванням | C4 ↔ API ↔ БД ↔ SRS-FUN-06–09 | Під час реалізації віхи M5.5 додано операції API-REQ-08–API-REQ-12 і API-INT-03, підрозділи 2.6.8 і 2.7.6, параметри моделювання за замовчуванням у 2.6.7. Дані бізнесу вносить адміністратор у Scoring Service; стан і ціну частки кампанії Scoring Service отримує з події `CampaignStatusChanged`, до якої додано `title` і `sharePriceMinor`. Значення опитувальника і порогів профілів — пропозиції прототипу, що потребують погодження |
