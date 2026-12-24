@@ -87,7 +87,8 @@ public final class SagaEventHandler {
             repository.updateCampaignStatus(transition);
             events.publish("Campaign", campaign.id(), "CampaignStatusChanged", Map.of("campaignId", campaign.id(),
                     "from", transition.from().name(), "to", transition.to().name(), "actorId", SYSTEM_ACTOR,
-                    "title", campaign.title(), "sharePriceMinor", campaign.sharePriceMinor()));
+                    "title", campaign.title(), "sharePriceMinor", campaign.sharePriceMinor(),
+                    "issuerUserId", campaign.issuerUserId()));
         }
         return new Effect(after, false, true);
     }

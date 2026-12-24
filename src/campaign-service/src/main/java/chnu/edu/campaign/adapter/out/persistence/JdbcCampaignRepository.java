@@ -115,6 +115,15 @@ class JdbcCampaignRepository implements CampaignRepository {
     }
 
     @Override
+    public int approvedTrancheBp(UUID campaignId) {
+        return jdbc.sql("SELECT COALESCE(SUM(tranche_bp), 0) FROM work_stages WHERE campaign_id = ?"
+                        + " AND status = 'APPROVED'")
+                .params(campaignId)
+                .query(Integer.class)
+                .single();
+    }
+
+    @Override
     public Optional<Investment> findInvestmentByKey(UUID investorId, String idempotencyKey) {
         return jdbc.sql("SELECT " + INVESTMENT_COLUMNS + " FROM investments WHERE investor_id = ?"
                         + " AND idempotency_key = ?")

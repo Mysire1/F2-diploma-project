@@ -48,7 +48,8 @@ public final class CampaignService {
             repository.updateCampaignStatus(next);
             events.publish("Campaign", campaignId, "CampaignStatusChanged", Map.of("campaignId", campaignId,
                     "from", next.from().name(), "to", next.to().name(), "actorId", actorId,
-                    "title", campaign.title(), "sharePriceMinor", campaign.sharePriceMinor()));
+                    "title", campaign.title(), "sharePriceMinor", campaign.sharePriceMinor(),
+                    "issuerUserId", campaign.issuerUserId()));
             return next;
         });
         if (target == CampaignStatus.FUNDRAISING) {

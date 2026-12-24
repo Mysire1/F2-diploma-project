@@ -45,7 +45,9 @@ public final class StageService {
                             verifierId, "first stage approved", now));
                 }
                 events.publish("WorkStage", stageId, "StageApproved", Map.of("campaignId", campaignId,
-                        "stageId", stageId, "trancheBp", stage.trancheBp(), "verifierId", verifierId));
+                        "stageId", stageId, "trancheBp", stage.trancheBp(), "verifierId", verifierId,
+                        "cumulativeTrancheBp", repository.approvedTrancheBp(campaignId),
+                        "issuerUserId", campaign.issuerUserId()));
             } else {
                 events.publish("WorkStage", stageId, "StageRejected", Map.of("campaignId", campaignId,
                         "stageId", stageId, "verifierId", verifierId, "comment", comment));

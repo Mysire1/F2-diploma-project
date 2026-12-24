@@ -28,6 +28,8 @@ public interface CampaignRepository {
 
     void updateStage(WorkStage stage);
 
+    int approvedTrancheBp(UUID campaignId);
+
     Optional<Investment> findInvestmentByKey(UUID investorId, String idempotencyKey);
 
     Optional<Investment> findInvestment(UUID investmentId);
