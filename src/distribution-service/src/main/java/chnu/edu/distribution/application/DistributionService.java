@@ -15,6 +15,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -75,7 +76,7 @@ public final class DistributionService {
             }
             Distribution distribution = new Distribution(ids.next(), request.campaignId(), request.amountMinor(), 0,
                     request.recordDate(), DistributionStatus.PREPARED, actorId, request.idempotencyKey(),
-                    clock.instant());
+                    clock.instant().truncatedTo(ChronoUnit.MICROS));
             repository.insert(distribution);
             return new Created(distribution, true);
         });
