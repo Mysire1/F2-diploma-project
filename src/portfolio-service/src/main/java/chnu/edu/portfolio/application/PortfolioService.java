@@ -5,6 +5,7 @@ import chnu.edu.portfolio.application.port.ScoringGateway;
 import chnu.edu.portfolio.domain.PortfolioAllocator;
 import chnu.edu.portfolio.domain.RiskQuestionnaire;
 import java.time.Clock;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
@@ -25,7 +26,8 @@ public final class PortfolioService {
     public RiskProfileRepository.StoredRiskProfile answer(UUID investorId, List<Integer> answers) {
         RiskQuestionnaire.Result result = RiskQuestionnaire.evaluate(answers);
         RiskProfileRepository.StoredRiskProfile stored = new RiskProfileRepository.StoredRiskProfile(investorId,
-                result.profile(), result.score(), List.copyOf(answers), RiskQuestionnaire.VERSION, clock.instant());
+                result.profile(), result.score(), List.copyOf(answers), RiskQuestionnaire.VERSION,
+                clock.instant().truncatedTo(ChronoUnit.MICROS));
         profiles.save(stored);
         return stored;
     }
