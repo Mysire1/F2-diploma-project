@@ -13,6 +13,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
@@ -61,7 +62,8 @@ public final class ScoringService {
 
     public ScoringRepository.StoredProfile saveProfile(UUID campaignId, ScoringInput input) {
         return transactions.inTransaction(() -> {
-            ScoringRepository.StoredProfile stored = repository.saveProfile(campaignId, input, clock.instant());
+            ScoringRepository.StoredProfile stored = repository.saveProfile(campaignId, input,
+                    clock.instant().truncatedTo(ChronoUnit.MICROS));
             repository.deleteAssessment(campaignId);
             return stored;
         });
@@ -72,7 +74,7 @@ public final class ScoringService {
                 .orElseThrow(() -> new ProfileNotFoundException("No scoring profile for campaign " + campaignId))
                 .input();
         Optional<Assessment> cached = repository.findAssessment(campaignId);
-        Instant now = clock.instant();
+        Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
         if (cached.isPresent() && cached.get().computedAt().plus(cacheTtl).isAfter(now)) {
             return new Evaluation(cached.get(), false);
         }
