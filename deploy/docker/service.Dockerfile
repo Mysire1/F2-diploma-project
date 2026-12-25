@@ -9,6 +9,6 @@ WORKDIR /app
 COPY --chown=10001:10001 ${JAR} /app/app.jar
 
 USER 10001:10001
-ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=70 -XX:+ExitOnOutOfMemoryError -XX:TieredStopAtLevel=1 -Djava.io.tmpdir=/tmp"
+ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=70 -XX:+ExitOnOutOfMemoryError -Djava.io.tmpdir=/tmp -Djdk.virtualThreadScheduler.parallelism=8"
 
 ENTRYPOINT ["java", "-jar", "/app/app.jar"]
