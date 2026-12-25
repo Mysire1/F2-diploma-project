@@ -1,0 +1,41 @@
+plugins {
+    alias(libs.plugins.spring.boot)
+}
+
+dependencies {
+    implementation platform(libs.spring.boot.dependencies)
+    implementation libs.spring.boot.starter.web
+    implementation libs.spring.boot.starter.actuator
+    implementation libs.spring.boot.starter.validation
+    implementation libs.spring.boot.starter.mail
+    implementation libs.spring.kafka
+
+    testImplementation platform(libs.spring.boot.dependencies)
+    testImplementation libs.spring.boot.starter.test
+    testImplementation libs.testcontainers.junit.jupiter
+    testImplementation libs.testcontainers.kafka
+    testImplementation libs.archunit.junit5
+    testImplementation libs.wiremock.standalone
+}
+
+tasks.named('jar') {
+    enabled = false
+}
+
+tasks.named('jacocoTestCoverageVerification') {
+    dependsOn 'test'
+    violationRules {
+        rule {
+            element = 'PACKAGE'
+            includes = ['chnu.edu.notification.domain*']
+            limit {
+                counter = 'LINE'
+                minimum = 0.80
+            }
+        }
+    }
+}
+
+tasks.named('check') {
+    dependsOn 'jacocoTestCoverageVerification'
+}
