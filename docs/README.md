@@ -25,6 +25,8 @@
 | [png/use_case_diagram.png](png/use_case_diagram.png) | Діаграма прецедентів (StarUML) |
 | [adr/0001-choice-of-technology.md](adr/0001-choice-of-technology.md) | ADR-001: Apache Kafka як брокер доменних подій і журнал команд рушія (Approved) |
 | [adr/0002-matching-journal-exactly-once.md](adr/0002-matching-journal-exactly-once.md) | ADR-002: транзакції Kafka (exactly-once) для журналу команд рушія, знімки на рівні розділу (Approved) |
+| [adr/0003-reservation-release-from-event-stream.md](adr/0003-reservation-release-from-event-stream.md) | ADR-003: звільнення залишку резерву Ledger за подіями рушія в порядку журналу (Proposed) |
+| [adr/0004-spring-boot-4-migration.md](adr/0004-spring-boot-4-migration.md) | ADR-004: перехід на Spring Boot 4.2, Spring Cloud 2026.0 і Kafka 4 (Proposed) |
 | [ROADMAP.md](ROADMAP.md) | План реалізації етапів 4–9: віхи M4.1–M9.3 з критеріями готовності |
 | [WRITING_GUIDE.md](WRITING_GUIDE.md) | Правила тексту пояснювальної записки |
 

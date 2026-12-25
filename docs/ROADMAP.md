@@ -160,7 +160,7 @@
 - **SRS:** INFRA-01 (≤ 3 хв), PERF-06.
 - **DoD:** чиста машина → `make up` → система працює; час запуску виміряно.
 
-### [ ] M6.3. DevSecOps-конвеєр
+### [x] M6.3. DevSecOps-конвеєр
 
 - `ci.yml`: збірка, тести, JaCoCo; Gitleaks; OWASP Dependency-Check (CVSS ≥ 9 блокує); Trivy для образів (Critical блокує); SonarQube (SonarCloud для публічного репозиторію, якщо студент погодиться створити акаунт) з Quality Gate.
 - Публікація образів у GHCR з `main`.

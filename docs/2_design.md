@@ -48,6 +48,7 @@
 | [ADR-001](adr/0001-choice-of-technology.md) | Apache Kafka як брокер доменних подій і журнал команд рушія | Approved | [SRS-NFR-SCAL-02](srs.md#srs-nfr-scal-02), [SRS-NFR-REL-02](srs.md#srs-nfr-rel-02), [SRS-NFR-REL-04](srs.md#srs-nfr-rel-04) |
 | [ADR-002](adr/0002-matching-journal-exactly-once.md) | Транзакції Kafka (exactly-once) для журналу команд рушія, топік подій `matching.events`, знімки на рівні розділу | Approved | [SRS-NFR-REL-02](srs.md#srs-nfr-rel-02), [SRS-NFR-REL-04](srs.md#srs-nfr-rel-04), [SRS-NFR-SCAL-02](srs.md#srs-nfr-scal-02) |
 | [ADR-003](adr/0003-reservation-release-from-event-stream.md) | Звільнення залишку резерву Ledger за подіями рушія в порядку журналу; `buyPriceMinor` у `TradeExecuted` | Proposed | [SRS-FUN-13](srs.md#srs-fun-13), [SRS-FUN-14](srs.md#srs-fun-14), [SRS-FUN-16](srs.md#srs-fun-16) |
+| [ADR-004](adr/0004-spring-boot-4-migration.md) | Перехід на Spring Boot 4.2, Spring Cloud 2026.0 і Kafka 4 для проходження блокуючих перевірок вразливостей | Proposed | [SRS-NFR-SEC-06](srs.md#srs-nfr-sec-06), [SRS-NFR-QUAL-01](srs.md#srs-nfr-qual-01) |
 
 ## 2.2. Контекстне та контейнерне моделювання системи (C4 Model)
 
