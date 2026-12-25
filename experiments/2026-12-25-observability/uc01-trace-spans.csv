@@ -1,0 +1,45 @@
+offset_ms,service,span,duration_ms
+0.0,api-gateway,"http post",37.0
+1.9,api-gateway,"security filterchain before",3.7
+4.4,api-gateway,"authorize exchange",1.1
+5.6,api-gateway,"secured request",31.2
+8.8,api-gateway,"evalsha",1.0
+10.4,api-gateway,"HTTP POST",24.5
+12.6,campaign-service,"http post /api/v1/campaigns/{campaignId}/investments",22.0
+12.9,campaign-service,"security filterchain before",2.7
+13.2,campaign-service,"authenticate bearertoken",1.2
+14.8,campaign-service,"authorize request",0.6
+15.5,campaign-service,"secured request",18.9
+20.6,campaign-service,"authorize method",0.7
+27.8,campaign-service,"evalsha",1.4
+34.4,campaign-service,"security filterchain after",0.1
+36.9,api-gateway,"security filterchain after",0.0
+254.9,campaign-service,"outbox InvestmentReserved",10.6
+255.4,campaign-service,"campaign.events send",10.1
+267.5,scoring-service,"campaign.events process",0.7
+267.9,ledger-service,"campaign.events process",11.7
+271.7,distribution-service,"campaign.events process",0.6
+610.7,ledger-service,"saga payment request",102.3
+644.2,ledger-service,"http post",40.3
+654.2,psp-stub,"http post /payments",12.2
+725.7,ledger-service,"outbox InvestmentPaymentPending",100.2
+727.5,ledger-service,"ledger.events send",98.8
+825.7,campaign-service,"ledger.events process",3.1
+827.0,notification-service,"ledger.events process",1.4
+1085.1,api-gateway,"http post",87.2
+1085.3,api-gateway,"security filterchain before",0.3
+1085.4,api-gateway,"authorize exchange",0.1
+1085.6,api-gateway,"secured request",86.5
+1086.5,api-gateway,"evalsha",0.9
+1087.7,api-gateway,"HTTP POST",83.6
+1090.6,ledger-service,"http post /api/v1/webhooks/payments",79.7
+1091.1,ledger-service,"security filterchain before",1.4
+1091.7,ledger-service,"authorize request",0.6
+1092.5,ledger-service,"secured request",77.0
+1169.6,ledger-service,"security filterchain after",0.3
+1172.2,api-gateway,"security filterchain after",0.0
+1237.7,ledger-service,"outbox InvestmentConfirmed",8.0
+1238.0,ledger-service,"ledger.events send",7.6
+1246.7,campaign-service,"ledger.events process",3.1
+1247.2,notification-service,"ledger.events process",0.7
+1249.4,campaign-service,"del",0.3
