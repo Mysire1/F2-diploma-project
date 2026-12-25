@@ -21,6 +21,13 @@ public class StageController {
         this.stages = stages;
     }
 
+    @PutMapping("/api/v1/campaigns/{campaignId}/stages/{stageId}/submission")
+    @PreAuthorize("hasRole('issuer')")
+    public WorkStageResponse submit(@PathVariable UUID campaignId, @PathVariable UUID stageId,
+                                    @AuthenticationPrincipal Jwt jwt) {
+        return WorkStageResponse.of(stages.submit(UUID.fromString(jwt.getSubject()), campaignId, stageId));
+    }
+
     @PutMapping("/api/v1/campaigns/{campaignId}/stages/{stageId}/decision")
     @PreAuthorize("hasRole('verifier')")
     public WorkStageResponse decide(@PathVariable UUID campaignId, @PathVariable UUID stageId,

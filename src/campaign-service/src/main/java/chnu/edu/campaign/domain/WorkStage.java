@@ -44,6 +44,18 @@ public record WorkStage(
                 true);
     }
 
+    public Outcome submit() {
+        if (status == StageStatus.SUBMITTED) {
+            return new Outcome(this, false);
+        }
+        if (status == StageStatus.APPROVED) {
+            throw new DomainException(DomainException.Kind.CONFLICT, "stage-already-approved",
+                    "Stage " + id + " is already approved");
+        }
+        return new Outcome(new WorkStage(id, campaignId, seq, title, trancheBp, StageStatus.SUBMITTED, verifierId,
+                decidedAt, version + 1), true);
+    }
+
     public record Outcome(WorkStage stage, boolean changed) {
     }
 }

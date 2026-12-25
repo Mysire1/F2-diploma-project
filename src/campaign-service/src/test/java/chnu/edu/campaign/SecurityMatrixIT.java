@@ -46,6 +46,17 @@ class SecurityMatrixIT {
 
     static Stream<Endpoint> endpoints() {
         return Stream.of(
+                new Endpoint("API-REQ-15", HttpMethod.POST, "/api/v1/campaigns", Map.of(),
+                        "{\"title\": \"x\", \"contractType\": \"FORWARD\", \"targetAmountMinor\": 100000, \"sharePriceMinor\": 1000, \"fundingDeadline\": \"2027-06-01T00:00:00Z\", \"terms\": {}, \"issuer\": {\"legalName\": \"x\", \"regionCode\": \"UA-01\", \"industryCode\": \"01\", \"foundedOn\": \"2020-01-01\"}, \"stages\": [{\"title\": \"s\", \"trancheBp\": 10000, \"verifierId\": \"0195f0a0-0000-7000-8000-00000000000a\"}]}",
+                        Set.of("issuer")),
+                new Endpoint("API-REQ-16", HttpMethod.GET, "/api/v1/campaigns", Map.of(),
+                        null, Set.of("investor", "issuer", "verifier", "admin")),
+                new Endpoint("API-REQ-17", HttpMethod.GET, "/api/v1/campaigns/0195f0a0-0000-7000-8000-00000000000a", Map.of(),
+                        null, Set.of("investor", "issuer", "verifier", "admin")),
+                new Endpoint("API-REQ-18", HttpMethod.POST, "/api/v1/campaigns/0195f0a0-0000-7000-8000-00000000000a/transitions", Map.of(),
+                        "{\"targetStatus\": \"FUNDRAISING\"}", Set.of("admin")),
+                new Endpoint("API-REQ-19", HttpMethod.PUT, "/api/v1/campaigns/0195f0a0-0000-7000-8000-00000000000a/stages/0195f0a0-0000-7000-8000-00000000000a/submission", Map.of(),
+                        null, Set.of("issuer")),
                 new Endpoint("API-REQ-01", HttpMethod.POST, "/api/v1/campaigns/0195f0a0-0000-7000-8000-00000000000a/investments", Map.of("Idempotency-Key", "matrix-key-0000000001"),
                         "{\"amountMinor\": 100000}", Set.of("investor")),
                 new Endpoint("API-REQ-02", HttpMethod.GET, "/api/v1/investments", Map.of(),

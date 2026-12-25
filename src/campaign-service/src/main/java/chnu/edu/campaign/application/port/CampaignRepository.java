@@ -1,9 +1,11 @@
 package chnu.edu.campaign.application.port;
 
 import chnu.edu.campaign.domain.Campaign;
+import chnu.edu.campaign.domain.CampaignPlan;
 import chnu.edu.campaign.domain.CampaignStatus;
 import chnu.edu.campaign.domain.Investment;
 import chnu.edu.campaign.domain.InvestmentStatus;
+import chnu.edu.campaign.domain.IssuerProfile;
 import chnu.edu.campaign.domain.WorkStage;
 import java.time.Instant;
 import java.util.List;
@@ -48,6 +50,21 @@ public interface CampaignRepository {
 
     boolean markProcessed(String consumerGroup, UUID messageId, Instant now);
 
+    UUID upsertIssuer(UUID userId, IssuerProfile profile, UUID newIssuerId, Instant now);
+
+    void insertTerms(UUID campaignId, CampaignPlan.ContractTerms terms);
+
+    Optional<CampaignView> findCampaignView(UUID campaignId);
+
+    List<CampaignView> listCampaigns(UUID viewerId, boolean admin, CampaignStatus status, PageKey after, int limit);
+
+    List<WorkStage> stages(UUID campaignId);
+
+    void submitStage(WorkStage stage, Instant now);
+
     record PageKey(Instant createdAt, UUID id) {
+    }
+
+    record CampaignView(Campaign campaign, Instant createdAt, long raisedMinor, CampaignPlan.ContractTerms terms) {
     }
 }

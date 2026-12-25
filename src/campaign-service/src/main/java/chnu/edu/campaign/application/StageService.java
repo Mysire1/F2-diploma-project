@@ -27,6 +27,26 @@ public final class StageService {
         this.clock = clock;
     }
 
+    public WorkStage submit(UUID issuerUserId, UUID campaignId, UUID stageId) {
+        return transactions.inTransaction(() -> {
+            Campaign campaign = repository.lockCampaign(campaignId)
+                    .filter(c -> c.issuerUserId().equals(issuerUserId))
+                    .orElseThrow(() -> new DomainException(DomainException.Kind.NOT_FOUND, "stage-not-found",
+                            "Stage " + stageId + " not found"));
+            WorkStage stage = repository.lockStage(campaignId, stageId).orElseThrow(() -> new DomainException(
+                    DomainException.Kind.NOT_FOUND, "stage-not-found", "Stage " + stageId + " not found"));
+            if (campaign.status() != CampaignStatus.ESCROW && campaign.status() != CampaignStatus.STAGES_IN_PROGRESS) {
+                throw new DomainException(DomainException.Kind.CONFLICT, "campaign-not-in-stages",
+                        "Stages of campaign " + campaignId + " cannot be submitted in state " + campaign.status());
+            }
+            WorkStage.Outcome outcome = stage.submit();
+            if (outcome.changed()) {
+                repository.submitStage(outcome.stage(), clock.instant());
+            }
+            return outcome.stage();
+        });
+    }
+
     public WorkStage decide(UUID verifierId, UUID campaignId, UUID stageId, WorkStage.Decision decision,
                             String comment) {
         return transactions.inTransaction(() -> {

@@ -1,5 +1,6 @@
 package chnu.edu.campaign.config;
 
+import chnu.edu.campaign.application.CampaignQueries;
 import chnu.edu.campaign.application.CampaignService;
 import chnu.edu.campaign.application.InvestmentQueries;
 import chnu.edu.campaign.application.InvestmentService;
@@ -68,8 +69,13 @@ public class CampaignConfiguration {
 
     @Bean
     CampaignService campaignService(CampaignRepository repository, RemainingStore remaining, EventPublisher events,
-                                    TransactionRunner transactions, Clock clock) {
-        return new CampaignService(repository, remaining, events, transactions, clock);
+                                    TransactionRunner transactions, UuidV7Generator ids, Clock clock) {
+        return new CampaignService(repository, remaining, events, transactions, ids, clock);
+    }
+
+    @Bean
+    CampaignQueries campaignQueries(CampaignRepository repository) {
+        return new CampaignQueries(repository);
     }
 
     @Bean

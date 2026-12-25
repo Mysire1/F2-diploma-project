@@ -3,12 +3,15 @@ package chnu.edu.campaign.adapter.out.persistence;
 import chnu.edu.campaign.application.DuplicateInvestmentException;
 import chnu.edu.campaign.application.port.CampaignRepository;
 import chnu.edu.campaign.domain.Campaign;
+import chnu.edu.campaign.domain.CampaignPlan;
 import chnu.edu.campaign.domain.CampaignStatus;
 import chnu.edu.campaign.domain.Investment;
 import chnu.edu.campaign.domain.InvestmentStatus;
+import chnu.edu.campaign.domain.IssuerProfile;
 import chnu.edu.campaign.domain.WorkStage;
 import java.sql.ResultSet;
 import java.sql.SQLException;
+import java.sql.Date;
 import java.sql.Timestamp;
 import java.time.Instant;
 import java.util.List;
@@ -25,6 +28,19 @@ class JdbcCampaignRepository implements CampaignRepository {
             c.id, c.issuer_id, i.user_id AS issuer_user_id, c.title, c.contract_type, c.status,
             c.target_amount_minor, c.share_price_minor, c.funding_deadline, c.version
             """;
+    private static final String VIEW_SELECT = """
+            SELECT c.id, c.issuer_id, i.user_id AS issuer_user_id, c.title, c.contract_type, c.status,
+                c.target_amount_minor, c.share_price_minor, c.funding_deadline, c.version, c.created_at,
+                t.product_unit, t.product_quantity_milli, t.discount_bp, t.revenue_share_bp, t.return_cap_bp,
+                (SELECT COALESCE(SUM(v.amount_minor), 0) FROM investments v WHERE v.campaign_id = c.id
+                    AND v.status IN ('RESERVED', 'PAYMENT_PENDING', 'CONFIRMED')) AS raised_minor
+            FROM campaigns c
+            JOIN issuers i ON i.id = c.issuer_id
+            LEFT JOIN contract_terms t ON t.campaign_id = c.id
+            WHERE c.deleted_at IS NULL
+            """;
+    private static final String STAGE_COLUMNS =
+            "id, campaign_id, seq, title, tranche_bp, status, verifier_id, decided_at, version";
     private static final String INVESTMENT_COLUMNS = """
             id, campaign_id, investor_id, amount_minor, shares, status, idempotency_key, payment_url,
             created_at, updated_at, version
@@ -222,6 +238,88 @@ class JdbcCampaignRepository implements CampaignRepository {
 
     private static Timestamp timestamp(Instant instant) {
         return instant == null ? null : Timestamp.from(instant);
+    }
+
+    @Override
+    public UUID upsertIssuer(UUID userId, IssuerProfile profile, UUID newIssuerId, Instant now) {
+        jdbc.sql("""
+                INSERT INTO issuers (id, user_id, legal_name, region_code, industry_code, founded_on, created_at,
+                    updated_at)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT (user_id) DO NOTHING
+                """)
+                .params(newIssuerId, userId, profile.legalName(), profile.regionCode(), profile.industryCode(),
+                        Date.valueOf(profile.foundedOn()), Timestamp.from(now), Timestamp.from(now))
+                .update();
+        return jdbc.sql("SELECT id FROM issuers WHERE user_id = ?").param(userId).query(UUID.class).single();
+    }
+
+    @Override
+    public void insertTerms(UUID campaignId, CampaignPlan.ContractTerms terms) {
+        jdbc.sql("""
+                INSERT INTO contract_terms (campaign_id, product_unit, product_quantity_milli, discount_bp,
+                    revenue_share_bp, return_cap_bp)
+                VALUES (?, ?, ?, ?, ?, ?)
+                """)
+                .params(campaignId, terms.productUnit(), terms.productQuantityMilli(), terms.discountBp(),
+                        terms.revenueShareBp(), terms.returnCapBp())
+                .update();
+    }
+
+    @Override
+    public Optional<CampaignView> findCampaignView(UUID campaignId) {
+        return jdbc.sql(VIEW_SELECT + " AND c.id = ?").param(campaignId)
+                .query(JdbcCampaignRepository::view).optional();
+    }
+
+    @Override
+    public List<CampaignView> listCampaigns(UUID viewerId, boolean admin, CampaignStatus status, PageKey after,
+                                            int limit) {
+        StringBuilder sql = new StringBuilder(VIEW_SELECT);
+        if (!admin) {
+            sql.append(" AND (c.status <> 'DRAFT' OR i.user_id = :viewer)");
+        }
+        if (status != null) {
+            sql.append(" AND c.status = CAST(:status AS campaign_status)");
+        }
+        if (after != null) {
+            sql.append(" AND (c.created_at, c.id) < (:createdAt, :id)");
+        }
+        sql.append(" ORDER BY c.created_at DESC, c.id DESC LIMIT :limit");
+        JdbcClient.StatementSpec spec = jdbc.sql(sql.toString()).param("limit", limit);
+        if (!admin) {
+            spec = spec.param("viewer", viewerId);
+        }
+        if (status != null) {
+            spec = spec.param("status", status.name());
+        }
+        if (after != null) {
+            spec = spec.param("createdAt", Timestamp.from(after.createdAt())).param("id", after.id());
+        }
+        return spec.query(JdbcCampaignRepository::view).list();
+    }
+
+    @Override
+    public List<WorkStage> stages(UUID campaignId) {
+        return jdbc.sql("SELECT " + STAGE_COLUMNS + " FROM work_stages WHERE campaign_id = ? ORDER BY seq")
+                .param(campaignId).query(JdbcCampaignRepository::stage).list();
+    }
+
+    @Override
+    public void submitStage(WorkStage stage, Instant now) {
+        int updated = jdbc.sql("UPDATE work_stages SET status = CAST(? AS stage_status), submitted_at = ?,"
+                        + " version = ? WHERE id = ? AND version = ?")
+                .params(stage.status().name(), Timestamp.from(now), stage.version(), stage.id(),
+                        stage.version() - 1)
+                .update();
+        requireUpdated(updated, "stage", stage.id());
+    }
+
+    private static CampaignView view(ResultSet rs, int row) throws SQLException {
+        CampaignPlan.ContractTerms terms = new CampaignPlan.ContractTerms(rs.getString("product_unit"),
+                rs.getObject("product_quantity_milli", Long.class), rs.getObject("discount_bp", Integer.class),
+                rs.getObject("revenue_share_bp", Integer.class), rs.getObject("return_cap_bp", Integer.class));
+        return new CampaignView(campaign(rs, row), instant(rs, "created_at"), rs.getLong("raised_minor"), terms);
     }
 
     private static Instant instant(ResultSet rs, String column) throws SQLException {

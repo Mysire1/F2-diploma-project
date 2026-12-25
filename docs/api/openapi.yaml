@@ -26,6 +26,8 @@ servers:
   - url: http://ledger-escrow-service:8080
     description: Внутрішній контур Kubernetes-кластера
 tags:
+  - name: Campaigns
+    description: Кампанії, їхні стани й умови контракту (Campaign Service, SRS-FUN-01 – SRS-FUN-03)
   - name: Investments
     description: Інвестування в кампанії (Campaign Service, SRS-FUN-04, SRS-FUN-05)
   - name: Stages
@@ -97,6 +99,195 @@ paths:
           $ref: '#/components/responses/InternalError'
         '503':
           $ref: '#/components/responses/ServiceUnavailable'
+  /api/v1/campaigns:
+    post:
+      tags: [Campaigns]
+      operationId: createCampaign
+      summary: Створення кампанії емітентом
+      description: |
+        Створює кампанію в стані DRAFT з умовами контракту і планом етапів (SRS-FUN-01, IM-24).
+        Емітент визначається з sub; профіль емітента створюється під час першої кампанії й надалі
+        не змінюється. Сума траншів етапів дорівнює 10000 б. п.; верифікатор етапу не може бути
+        емітентом. Роль: issuer.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateCampaignRequest'
+      responses:
+        '201':
+          description: Кампанію створено
+          headers:
+            Location:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CampaignDetails'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+    get:
+      tags: [Campaigns]
+      operationId: listCampaigns
+      summary: Список кампаній
+      description: |
+        Курсорна пагінація за (createdAt DESC, id DESC). Кампанії в стані DRAFT бачать лише їхній
+        емітент і адміністратор. Ролі: investor, issuer, verifier, admin.
+      parameters:
+        - name: limit
+          in: query
+          required: false
+          schema:
+            type: integer
+            format: int32
+            minimum: 1
+            maximum: 100
+            default: 20
+        - name: cursor
+          in: query
+          required: false
+          schema:
+            type: string
+            maxLength: 128
+            pattern: '^[A-Za-z0-9_-]+$'
+        - name: status
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/CampaignStatus'
+      responses:
+        '200':
+          description: Сторінка кампаній
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CampaignPage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/campaigns/{campaignId}:
+    get:
+      tags: [Campaigns]
+      operationId: getCampaign
+      summary: Картка кампанії
+      description: |
+        Умови контракту, зібрана сума й етапи робіт. Чернетку іншого емітента не видно (404).
+        Ролі: investor, issuer, verifier, admin.
+      parameters:
+        - $ref: '#/components/parameters/CampaignId'
+      responses:
+        '200':
+          description: Кампанія
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CampaignDetails'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/campaigns/{campaignId}/transitions:
+    post:
+      tags: [Campaigns]
+      operationId: transitionCampaign
+      summary: Перехід кампанії до наступного стану
+      description: |
+        Модерація кампанії адміністратором за скінченним автоматом (SRS-FUN-02); недопустимий
+        перехід повертає 409. Кожен перехід записується в campaign_transitions (SRS-FUN-03).
+        Роль: admin.
+      parameters:
+        - $ref: '#/components/parameters/CampaignId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CampaignTransitionRequest'
+      responses:
+        '200':
+          description: Перехід виконано
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CampaignTransition'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '413':
+          $ref: '#/components/responses/PayloadTooLarge'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
+  /api/v1/campaigns/{campaignId}/stages/{stageId}/submission:
+    put:
+      tags: [Stages]
+      operationId: submitStage
+      summary: Подання етапу робіт на перевірку
+      description: |
+        Емітент кампанії переводить етап у SUBMITTED, коли кампанія в стані ESCROW або
+        STAGES_IN_PROGRESS. Повторне подання ідемпотентне; затверджений етап подати не можна (409).
+        Для чужої кампанії — 404. Роль: issuer.
+      parameters:
+        - $ref: '#/components/parameters/CampaignId'
+        - $ref: '#/components/parameters/StageId'
+      responses:
+        '200':
+          description: Етап подано
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WorkStage'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '429':
+          $ref: '#/components/responses/TooManyRequests'
+        '500':
+          $ref: '#/components/responses/InternalError'
   /api/v1/investments:
     get:
       tags: [Investments]
@@ -889,6 +1080,222 @@ components:
     StageStatus:
       type: string
       enum: [PENDING, SUBMITTED, APPROVED, REJECTED]
+    CampaignStatus:
+      type: string
+      enum: [DRAFT, FUNDRAISING, ESCROW, STAGES_IN_PROGRESS, SALES, DISTRIBUTION, COMPLETED, CANCELLED]
+    ContractType:
+      type: string
+      enum: [FORWARD, REVENUE_SHARE]
+    ContractTerms:
+      type: object
+      additionalProperties: false
+      description: |
+        FORWARD — productUnit, productQuantityMilli, discountBp; REVENUE_SHARE — revenueShareBp,
+        returnCapBp. Поля іншого типу контракту не допускаються (422).
+      properties:
+        productUnit:
+          type: string
+          minLength: 1
+          maxLength: 16
+        productQuantityMilli:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 1000000000000
+        discountBp:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 10000
+        revenueShareBp:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 10000
+        returnCapBp:
+          type: integer
+          format: int32
+          minimum: 10000
+          maximum: 50000
+    IssuerProfileRequest:
+      type: object
+      additionalProperties: false
+      required: [legalName, regionCode, industryCode, foundedOn]
+      properties:
+        legalName:
+          type: string
+          minLength: 1
+          maxLength: 255
+        regionCode:
+          type: string
+          pattern: '^UA-[0-9]{2}$'
+        industryCode:
+          type: string
+          pattern: '^[0-9]{2}(\.[0-9]{1,2})?$'
+        foundedOn:
+          type: string
+          format: date
+    StagePlan:
+      type: object
+      additionalProperties: false
+      required: [title, trancheBp, verifierId]
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        trancheBp:
+          type: integer
+          format: int32
+          minimum: 1
+          maximum: 10000
+        verifierId:
+          type: string
+          format: uuid
+    CreateCampaignRequest:
+      type: object
+      additionalProperties: false
+      required: [title, contractType, targetAmountMinor, sharePriceMinor, fundingDeadline, terms, issuer, stages]
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 200
+        contractType:
+          $ref: '#/components/schemas/ContractType'
+        targetAmountMinor:
+          type: integer
+          format: int64
+          minimum: 100000
+          maximum: 10000000000
+          description: Цільова сума, кратна ціні частки
+        sharePriceMinor:
+          type: integer
+          format: int64
+          minimum: 1
+          maximum: 100000000
+        fundingDeadline:
+          type: string
+          format: date-time
+          description: Не пізніше ніж через 365 днів
+        terms:
+          $ref: '#/components/schemas/ContractTerms'
+        issuer:
+          $ref: '#/components/schemas/IssuerProfileRequest'
+        stages:
+          type: array
+          minItems: 1
+          maxItems: 10
+          items:
+            $ref: '#/components/schemas/StagePlan'
+    CampaignSummary:
+      type: object
+      required: [id, title, contractType, status, targetAmountMinor, sharePriceMinor, raisedMinor,
+                 fundingDeadline, issuerUserId, createdAt]
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+          maxLength: 200
+        contractType:
+          $ref: '#/components/schemas/ContractType'
+        status:
+          $ref: '#/components/schemas/CampaignStatus'
+        targetAmountMinor:
+          type: integer
+          format: int64
+        sharePriceMinor:
+          type: integer
+          format: int64
+        raisedMinor:
+          type: integer
+          format: int64
+          description: Сума інвестицій у станах RESERVED, PAYMENT_PENDING, CONFIRMED
+        fundingDeadline:
+          type: string
+          format: date-time
+        issuerUserId:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+    CampaignPage:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/CampaignSummary'
+        nextCursor:
+          type: string
+          maxLength: 128
+    CampaignDetails:
+      type: object
+      required: [id, title, contractType, status, targetAmountMinor, sharePriceMinor, raisedMinor,
+                 fundingDeadline, issuerUserId, createdAt, terms, stages]
+      properties:
+        id:
+          type: string
+          format: uuid
+        title:
+          type: string
+          maxLength: 200
+        contractType:
+          $ref: '#/components/schemas/ContractType'
+        status:
+          $ref: '#/components/schemas/CampaignStatus'
+        targetAmountMinor:
+          type: integer
+          format: int64
+        sharePriceMinor:
+          type: integer
+          format: int64
+        raisedMinor:
+          type: integer
+          format: int64
+        fundingDeadline:
+          type: string
+          format: date-time
+        issuerUserId:
+          type: string
+          format: uuid
+        createdAt:
+          type: string
+          format: date-time
+        terms:
+          $ref: '#/components/schemas/ContractTerms'
+        stages:
+          type: array
+          items:
+            $ref: '#/components/schemas/WorkStage'
+    CampaignTransitionRequest:
+      type: object
+      additionalProperties: false
+      required: [targetStatus]
+      properties:
+        targetStatus:
+          $ref: '#/components/schemas/CampaignStatus'
+        reason:
+          type: string
+          maxLength: 500
+    CampaignTransition:
+      type: object
+      required: [campaignId, from, to, occurredAt]
+      properties:
+        campaignId:
+          type: string
+          format: uuid
+        from:
+          $ref: '#/components/schemas/CampaignStatus'
+        to:
+          $ref: '#/components/schemas/CampaignStatus'
+        occurredAt:
+          type: string
+          format: date-time
     PlaceOrderRequest:
       type: object
       additionalProperties: false
