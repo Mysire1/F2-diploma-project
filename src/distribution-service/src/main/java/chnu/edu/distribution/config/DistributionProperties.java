@@ -13,7 +13,8 @@ public record DistributionProperties(@NotNull Topics topics, @NotNull Security s
     public record Topics(@NotBlank String events, @NotBlank String campaignEvents) {
     }
 
-    public record Security(@NotBlank String issuer, @NotBlank String audience, String publicKeyLocation) {
+    public record Security(@NotBlank String issuer, @NotBlank String audience, String publicKeyLocation,
+                           @NotBlank String jwkSetUri) {
     }
 
     public record Ledger(@NotBlank String baseUrl, @NotBlank String clientRegistration) {

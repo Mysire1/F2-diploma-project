@@ -60,7 +60,7 @@ public class SecurityConfiguration {
             decoder = NimbusJwtDecoder.withPublicKey(readPublicKey(security.publicKeyLocation()))
                     .signatureAlgorithm(SignatureAlgorithm.RS256).build();
         } else {
-            decoder = NimbusJwtDecoder.withJwkSetUri(security.issuer() + "/protocol/openid-connect/certs")
+            decoder = NimbusJwtDecoder.withJwkSetUri(security.jwkSetUri())
                     .jwsAlgorithm(SignatureAlgorithm.RS256).build();
         }
         decoder.setJwtValidator(validator(security.issuer(), security.audience()));

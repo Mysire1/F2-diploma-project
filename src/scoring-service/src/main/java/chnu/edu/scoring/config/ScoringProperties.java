@@ -15,7 +15,8 @@ public record ScoringProperties(@NotNull Topics topics, @NotNull Security securi
     public record Topics(@NotBlank String campaignEvents) {
     }
 
-    public record Security(@NotBlank String issuer, @NotBlank String audience, String publicKeyLocation) {
+    public record Security(@NotBlank String issuer, @NotBlank String audience, String publicKeyLocation,
+                           @NotBlank String jwkSetUri) {
     }
 
     public record RiskData(@NotBlank String fixtures, @NotNull Duration timeout, @NotNull Duration latency) {

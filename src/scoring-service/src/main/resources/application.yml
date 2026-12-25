@@ -54,6 +54,7 @@ scoring:
     issuer: ${KEYCLOAK_ISSUER:http://localhost:8180/realms/crowdinvest}
     audience: ${JWT_AUDIENCE:scoring-service}
     public-key-location: ${JWT_PUBLIC_KEY_LOCATION:}
+    jwk-set-uri: ${KEYCLOAK_REALM_URL:${KEYCLOAK_ISSUER:http://localhost:8180/realms/crowdinvest}}/protocol/openid-connect/certs
   risk-data:
     fixtures: ${SCORING_RISK_FIXTURES:classpath:risk-data/regions.json}
     timeout: 2s

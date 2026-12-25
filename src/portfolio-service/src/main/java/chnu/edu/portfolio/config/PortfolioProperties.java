@@ -9,7 +9,8 @@ import org.springframework.validation.annotation.Validated;
 @ConfigurationProperties(prefix = "portfolio")
 public record PortfolioProperties(@NotNull Security security, @NotNull Scoring scoring) {
 
-    public record Security(@NotBlank String issuer, @NotBlank String audience, String publicKeyLocation) {
+    public record Security(@NotBlank String issuer, @NotBlank String audience, String publicKeyLocation,
+                           @NotBlank String jwkSetUri) {
     }
 
     public record Scoring(@NotBlank String baseUrl, @NotBlank String clientRegistration) {

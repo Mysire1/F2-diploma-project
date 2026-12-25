@@ -39,6 +39,6 @@ public record MatchingProperties(
     }
 
     public record Security(@NotBlank String issuer, @NotBlank String audience, String publicKeyLocation,
-                           @NotBlank String allowedOrigin) {
+                           @NotBlank String allowedOrigin, @NotBlank String jwkSetUri) {
     }
 }

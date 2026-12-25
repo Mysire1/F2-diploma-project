@@ -53,7 +53,7 @@ notification:
     type: ${NOTIFICATION_DIRECTORY:keycloak}
     recipient-template: ${NOTIFICATION_RECIPIENT_TEMPLATE:{userId}@users.crowdinvest.local}
     admin-realm-url: ${KEYCLOAK_ADMIN_REALM_URL:http://localhost:8180/admin/realms/crowdinvest}
-    token-uri: ${KEYCLOAK_ISSUER:http://localhost:8180/realms/crowdinvest}/protocol/openid-connect/token
+    token-uri: ${KEYCLOAK_REALM_URL:${KEYCLOAK_ISSUER:http://localhost:8180/realms/crowdinvest}}/protocol/openid-connect/token
     client-id: ${NOTIFICATION_CLIENT_ID:notification-service}
     client-secret: ${NOTIFICATION_CLIENT_SECRET:change-me}
   deduplication-capacity: 10000

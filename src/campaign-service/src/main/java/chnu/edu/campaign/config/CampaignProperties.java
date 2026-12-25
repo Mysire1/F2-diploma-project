@@ -12,6 +12,7 @@ public record CampaignProperties(@NotNull Topics topics, @NotNull Security secur
     public record Topics(@NotBlank String events, @NotBlank String sagaEvents) {
     }
 
-    public record Security(@NotBlank String issuer, @NotBlank String audience, String publicKeyLocation) {
+    public record Security(@NotBlank String issuer, @NotBlank String audience, String publicKeyLocation,
+                           @NotBlank String jwkSetUri) {
     }
 }

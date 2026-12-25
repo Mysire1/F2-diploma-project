@@ -80,6 +80,7 @@ class KeycloakRealmIT {
     static void properties(DynamicPropertyRegistry registry) {
         TestSupport.registerBackends(registry);
         registry.add("gateway.security.issuer", KeycloakRealmIT::issuer);
+        registry.add("gateway.security.jwk-set-uri", () -> issuer() + "/protocol/openid-connect/certs");
         registry.add("gateway.security.audience", () -> "api-gateway");
         registry.add("gateway.security.public-key-location", () -> "");
     }

@@ -10,6 +10,6 @@ public record GatewayProperties(Security security, List<String> allowedOrigins) 
         allowedOrigins = allowedOrigins == null ? List.of() : List.copyOf(allowedOrigins);
     }
 
-    public record Security(String issuer, String audience, String publicKeyLocation) {
+    public record Security(String issuer, String audience, String publicKeyLocation, String jwkSetUri) {
     }
 }

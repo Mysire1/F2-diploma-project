@@ -15,7 +15,8 @@ public record LedgerProperties(@NotNull Topics topics, @NotNull Security securit
                          @NotBlank String matchingEvents) {
     }
 
-    public record Security(@NotBlank String issuer, @NotBlank String audience, String publicKeyLocation) {
+    public record Security(@NotBlank String issuer, @NotBlank String audience, String publicKeyLocation,
+                           @NotBlank String jwkSetUri) {
     }
 
     public record Payment(@NotBlank String baseUrl, @NotBlank String apiKey, @NotBlank String webhookSecret,

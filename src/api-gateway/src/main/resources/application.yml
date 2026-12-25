@@ -129,3 +129,4 @@ gateway:
     issuer: ${KEYCLOAK_ISSUER:http://localhost:8180/realms/crowdinvest}
     audience: ${JWT_AUDIENCE:api-gateway}
     public-key-location: ${JWT_PUBLIC_KEY_LOCATION:}
+    jwk-set-uri: ${KEYCLOAK_REALM_URL:${KEYCLOAK_ISSUER:http://localhost:8180/realms/crowdinvest}}/protocol/openid-connect/certs

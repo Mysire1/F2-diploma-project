@@ -17,6 +17,7 @@ final class MatchingPropertiesFixture {
                 new MatchingProperties.Ledger("http://localhost:8080", Duration.ofSeconds(1), "ledger"),
                 new MatchingProperties.Api(Duration.ofSeconds(2), 5),
                 new MatchingProperties.Security("http://localhost/realms/crowdinvest", "matching-engine", null,
-                        "https://app.crowdinvest.local"));
+                        "https://app.crowdinvest.local",
+                        "http://localhost/realms/crowdinvest/protocol/openid-connect/certs"));
     }
 }
