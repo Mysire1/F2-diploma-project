@@ -8,6 +8,7 @@ dependencyCheck {
     failBuildOnCVSS = 9.0f
     formats = ['HTML', 'JSON']
     scanConfigurations = ['runtimeClasspath']
+    skipTestGroups = false
     suppressionFile = file('config/dependency-check-suppressions.xml').path
     nvd {
         apiKey = System.getenv('NVD_API_KEY') ?: ''
