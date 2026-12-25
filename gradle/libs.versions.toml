@@ -10,6 +10,7 @@ resilience4j = "2.4.0"
 wiremock = "3.13.3"
 swagger-request-validator = "2.46.1"
 jmh-core = "1.37"
+opentelemetry-logback = "2.34.0-alpha"
 jmh-plugin = "0.7.4"
 dependency-check = "13.1.0"
 sonarqube = "7.6.0.18749"
@@ -21,6 +22,10 @@ spring-cloud-starter-gateway-server-webflux = { module = "org.springframework.cl
 spring-boot-starter-data-redis-reactive = { module = "org.springframework.boot:spring-boot-starter-data-redis-reactive" }
 spring-boot-starter-webmvc = { module = "org.springframework.boot:spring-boot-starter-webmvc" }
 spring-boot-starter-actuator = { module = "org.springframework.boot:spring-boot-starter-actuator" }
+spring-boot-starter-opentelemetry = { module = "org.springframework.boot:spring-boot-starter-opentelemetry" }
+spring-jdbc = { module = "org.springframework:spring-jdbc" }
+micrometer-tracing-bridge-otel = { module = "io.micrometer:micrometer-tracing-bridge-otel" }
+opentelemetry-logback-appender = { module = "io.opentelemetry.instrumentation:opentelemetry-logback-appender-1.0", version.ref = "opentelemetry-logback" }
 spring-boot-starter-test = { module = "org.springframework.boot:spring-boot-starter-test" }
 spring-boot-resttestclient = { module = "org.springframework.boot:spring-boot-resttestclient" }
 spring-boot-starter-restclient = { module = "org.springframework.boot:spring-boot-starter-restclient" }

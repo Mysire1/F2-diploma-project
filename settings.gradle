@@ -39,3 +39,6 @@ project(':notification-service').projectDir = file('src/notification-service')
 
 include ':api-gateway'
 project(':api-gateway').projectDir = file('src/api-gateway')
+
+include ':observability'
+project(':observability').projectDir = file('src/observability')
