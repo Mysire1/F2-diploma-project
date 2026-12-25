@@ -13,6 +13,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.github.tomakehurst.wiremock.verification.LoggedRequest;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -111,7 +112,7 @@ class GatewayIT {
         assertThat(received).hasSize(1);
         assertThat(received.getFirst().getMethod().getName()).isEqualTo(method.name());
         assertThat(received.getFirst().getHeader("Authorization")).isEqualTo("Bearer " + token);
-        assertThat(received.getFirst().getHeader("traceparent")).matches("00-[0-9a-f]{32}-[0-9a-f]{16}-01");
+        assertThat(received.getFirst().getHeader("traceparent")).matches("00-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}");
     }
 
     @ParameterizedTest(name = "{0} {1} {2}")
@@ -269,20 +270,23 @@ class GatewayIT {
     }
 
     @Test
-    @DisplayName("SRS-FUN-20: a valid incoming traceparent is propagated and used as traceId of errors")
-    void keepsIncomingTraceparent() {
-        String traceId = "4bf92f3577b34da6a3ce929d0e0e4736";
-        String traceparent = "00-" + traceId + "-00f067aa0ba902b7-01";
+    @DisplayName("SRS-NFR-OBS-01: the gateway starts the trace at the trust boundary and propagates it to services")
+    void startsTraceAtTheBoundary() {
+        String foreignTraceId = "4bf92f3577b34da6a3ce929d0e0e4736";
+        String foreign = "00-" + foreignTraceId + "-00f067aa0ba902b7-01";
 
-        client.get().uri("/api/v1/investments").header("traceparent", traceparent)
+        client.get().uri("/api/v1/investments").header("traceparent", foreign)
                 .headers(h -> h.setBearerAuth(TestSupport.token(UUID.randomUUID().toString())))
                 .exchange().expectStatus().isOk();
-        client.get().uri("/api/v1/investments").header("traceparent", traceparent).exchange()
-                .expectStatus().isUnauthorized()
-                .expectBody().jsonPath("$.traceId").isEqualTo(traceId);
+        String problemTraceId = new String(client.get().uri("/api/v1/investments").header("traceparent", foreign)
+                .exchange().expectStatus().isUnauthorized()
+                .expectBody().returnResult().getResponseBodyContent(), StandardCharsets.UTF_8)
+                .replaceAll(".*\"traceId\":\"([0-9a-f]{32})\".*", "$1");
 
-        TestSupport.BACKEND.verify(getRequestedFor(urlPathEqualTo("/api/v1/investments"))
-                .withHeader("traceparent", equalTo(traceparent)));
+        String propagated = TestSupport.BACKEND.findAll(getRequestedFor(urlPathEqualTo("/api/v1/investments")))
+                .getFirst().getHeader("traceparent");
+        assertThat(propagated).matches("00-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}").doesNotContain(foreignTraceId);
+        assertThat(problemTraceId).matches("[0-9a-f]{32}").isNotEqualTo(foreignTraceId);
     }
 
     @Test
@@ -293,7 +297,7 @@ class GatewayIT {
                 .exchange().expectStatus().isOk();
 
         TestSupport.BACKEND.verify(getRequestedFor(urlPathEqualTo("/api/v1/investments"))
-                .withHeader("traceparent", matching("00-(?!0{32})[0-9a-f]{32}-[0-9a-f]{16}-01")));
+                .withHeader("traceparent", matching("00-(?!0{32})[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}")));
     }
 
     @Test

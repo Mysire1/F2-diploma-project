@@ -1,5 +1,6 @@
 package chnu.edu.pspstub;
 
+import chnu.edu.observability.OutboxTracing;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 import java.io.IOException;
@@ -61,23 +62,27 @@ public class WebhookSender implements DisposableBean {
             log.info("Webhook {} for payment {} dropped by fault mode", eventId, payment.paymentId());
             return eventId;
         }
-        schedule(eventId, body, 1, Duration.ZERO);
+        schedule(eventId, body, payment.traceparent(), 1, Duration.ZERO);
         return eventId;
     }
 
-    private void schedule(UUID eventId, String body, int attempt, Duration delay) {
-        scheduler.schedule(() -> deliver(eventId, body, attempt), delay.toMillis(), TimeUnit.MILLISECONDS);
+    private void schedule(UUID eventId, String body, String traceparent, int attempt, Duration delay) {
+        scheduler.schedule(() -> deliver(eventId, body, traceparent, attempt), delay.toMillis(),
+                TimeUnit.MILLISECONDS);
     }
 
-    private void deliver(UUID eventId, String body, int attempt) {
+    private void deliver(UUID eventId, String body, String traceparent, int attempt) {
         long timestamp = clock.instant().getEpochSecond();
-        HttpRequest request = HttpRequest.newBuilder(URI.create(settings.url()))
+        HttpRequest.Builder builder = HttpRequest.newBuilder(URI.create(settings.url()))
                 .timeout(TIMEOUT)
                 .header("Content-Type", "application/json")
                 .header("X-Timestamp", Long.toString(timestamp))
                 .header("X-Signature", WebhookSigner.sign(settings.secret(), timestamp, body))
-                .POST(HttpRequest.BodyPublishers.ofString(body))
-                .build();
+                .POST(HttpRequest.BodyPublishers.ofString(body));
+        if (traceparent != null) {
+            builder.header(OutboxTracing.HEADER, traceparent);
+        }
+        HttpRequest request = builder.build();
         int status;
         try {
             status = http.send(request, HttpResponse.BodyHandlers.discarding()).statusCode();
@@ -100,7 +105,7 @@ public class WebhookSender implements DisposableBean {
             next = settings.maxDelay();
         }
         log.info("Webhook {} attempt {} failed with status {}, retry in {}", eventId, attempt, status, next);
-        schedule(eventId, body, attempt + 1, next);
+        schedule(eventId, body, traceparent, attempt + 1, next);
     }
 
     @Override

@@ -1,5 +1,6 @@
 package chnu.edu.matching.service.adapter.out.ledger;
 
+import io.micrometer.observation.ObservationRegistry;
 import chnu.edu.matching.Side;
 import chnu.edu.matching.service.application.order.DependencyUnavailableException;
 import chnu.edu.matching.service.application.order.InsufficientFundsException;
@@ -37,11 +38,11 @@ public class LedgerRestClient implements LedgerReservations, AutoCloseable {
     private final Duration retryBaseDelay;
 
     public LedgerRestClient(String baseUrl, ServiceTokenProvider tokens, CircuitBreaker circuitBreaker,
-                            Duration retryBaseDelay) {
+                            Duration retryBaseDelay, ObservationRegistry observations) {
         JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory(
                 HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).connectTimeout(TIMEOUT).build());
         factory.setReadTimeout(TIMEOUT);
-        this.http = RestClient.builder().baseUrl(baseUrl).requestFactory(factory).build();
+        this.http = RestClient.builder().observationRegistry(observations).baseUrl(baseUrl).requestFactory(factory).build();
         this.tokens = tokens;
         this.circuitBreaker = circuitBreaker;
         this.retryBaseDelay = retryBaseDelay;

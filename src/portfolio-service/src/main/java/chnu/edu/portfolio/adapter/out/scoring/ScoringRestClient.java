@@ -1,5 +1,6 @@
 package chnu.edu.portfolio.adapter.out.scoring;
 
+import io.micrometer.observation.ObservationRegistry;
 import chnu.edu.portfolio.application.ScoringUnavailableException;
 import chnu.edu.portfolio.application.port.ScoringGateway;
 import chnu.edu.portfolio.domain.CampaignOffer;
@@ -22,11 +23,12 @@ public class ScoringRestClient implements ScoringGateway {
     private final ServiceTokenProvider tokens;
     private final CircuitBreaker circuitBreaker;
 
-    public ScoringRestClient(String baseUrl, ServiceTokenProvider tokens, CircuitBreaker circuitBreaker) {
+    public ScoringRestClient(String baseUrl, ServiceTokenProvider tokens, CircuitBreaker circuitBreaker,
+                             ObservationRegistry observations) {
         JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory(
                 HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).connectTimeout(TIMEOUT).build());
         factory.setReadTimeout(TIMEOUT);
-        this.http = RestClient.builder().baseUrl(baseUrl).requestFactory(factory).build();
+        this.http = RestClient.builder().observationRegistry(observations).baseUrl(baseUrl).requestFactory(factory).build();
         this.tokens = tokens;
         this.circuitBreaker = circuitBreaker;
     }

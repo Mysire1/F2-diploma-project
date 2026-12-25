@@ -1,6 +1,8 @@
 spring:
   application:
     name: api-gateway
+  reactor:
+    context-propagation: auto
   data:
     redis:
       host: ${REDIS_HOST:localhost}
@@ -109,6 +111,35 @@ server:
     include-message: never
 
 management:
+  tracing:
+    sampling:
+      probability: 1.0
+    export:
+      enabled: ${OTEL_EXPORT_ENABLED:false}
+  logging:
+    export:
+      otlp:
+        enabled: ${OTEL_EXPORT_ENABLED:false}
+  opentelemetry:
+    tracing:
+      export:
+        otlp:
+          endpoint: ${OTEL_COLLECTOR_URL:http://localhost:4318}/v1/traces
+    logging:
+      export:
+        otlp:
+          endpoint: ${OTEL_COLLECTOR_URL:http://localhost:4318}/v1/logs
+  otlp:
+    metrics:
+      export:
+        enabled: ${OTEL_EXPORT_ENABLED:false}
+        url: ${OTEL_COLLECTOR_URL:http://localhost:4318}/v1/metrics
+        step: 15s
+        base-time-unit: seconds
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
   endpoints:
     web:
       exposure:
@@ -130,3 +161,8 @@ gateway:
     audience: ${JWT_AUDIENCE:api-gateway}
     public-key-location: ${JWT_PUBLIC_KEY_LOCATION:}
     jwk-set-uri: ${KEYCLOAK_REALM_URL:${KEYCLOAK_ISSUER:http://localhost:8180/realms/crowdinvest}}/protocol/openid-connect/certs
+
+observability:
+  logs:
+    otlp:
+      enabled: ${OTEL_EXPORT_ENABLED:false}

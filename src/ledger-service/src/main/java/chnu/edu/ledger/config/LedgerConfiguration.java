@@ -1,5 +1,10 @@
 package chnu.edu.ledger.config;
 
+import chnu.edu.ledger.adapter.out.tracing.OpenTelemetryTraceContext;
+import chnu.edu.ledger.application.port.TraceContext;
+import chnu.edu.observability.OutboxTracing;
+import org.springframework.beans.factory.ObjectProvider;
+import io.micrometer.observation.ObservationRegistry;
 import chnu.edu.common.id.UuidV7Generator;
 import chnu.edu.ledger.adapter.in.web.WebhookSignatureVerifier;
 import chnu.edu.ledger.adapter.out.payment.PaymentProviderClient;
@@ -83,9 +88,10 @@ public class LedgerConfiguration {
     }
 
     @Bean
-    PaymentGateway paymentGateway(LedgerProperties properties, CircuitBreaker paymentCircuitBreaker) {
+    PaymentGateway paymentGateway(LedgerProperties properties, CircuitBreaker paymentCircuitBreaker,
+                                  ObservationRegistry observations) {
         return new PaymentProviderClient(properties.payment().baseUrl(), properties.payment().apiKey(),
-                paymentCircuitBreaker);
+                paymentCircuitBreaker, observations);
     }
 
     @Bean
@@ -93,9 +99,12 @@ public class LedgerConfiguration {
                                                           LedgerRepository ledger,
                                                           EventPublisher events, PaymentGateway payments,
                                                           TransactionRunner transactions, UuidV7Generator ids,
-                                                          Clock clock, LedgerProperties properties) {
+                                                          Clock clock, LedgerProperties properties,
+                                                          ObjectProvider<OutboxTracing> tracing) {
+        OutboxTracing outboxTracing = tracing.getIfAvailable();
+        TraceContext traces = outboxTracing == null ? TraceContext.NONE : new OpenTelemetryTraceContext(outboxTracing);
         return new InvestmentSagaOrchestrator(sagas, processed, ledger, events, payments, transactions, ids, clock,
-                properties.saga().paymentDeadline());
+                properties.saga().paymentDeadline(), traces);
     }
 
     @Bean

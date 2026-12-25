@@ -1,5 +1,6 @@
 package chnu.edu.ledger.adapter.out.payment;
 
+import io.micrometer.observation.ObservationRegistry;
 import chnu.edu.ledger.application.PaymentUnavailableException;
 import chnu.edu.ledger.application.port.PaymentGateway;
 import chnu.edu.ledger.domain.saga.PaymentStatus;
@@ -23,11 +24,12 @@ public class PaymentProviderClient implements PaymentGateway {
     private final RestClient http;
     private final CircuitBreaker circuitBreaker;
 
-    public PaymentProviderClient(String baseUrl, String apiKey, CircuitBreaker circuitBreaker) {
+    public PaymentProviderClient(String baseUrl, String apiKey, CircuitBreaker circuitBreaker,
+                                 ObservationRegistry observations) {
         JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory(
                 HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).connectTimeout(TIMEOUT).build());
         factory.setReadTimeout(TIMEOUT);
-        this.http = RestClient.builder().baseUrl(baseUrl).requestFactory(factory)
+        this.http = RestClient.builder().observationRegistry(observations).baseUrl(baseUrl).requestFactory(factory)
                 .defaultHeader("X-Api-Key", apiKey).build();
         this.circuitBreaker = circuitBreaker;
     }

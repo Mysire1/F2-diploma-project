@@ -1,5 +1,6 @@
 package chnu.edu.distribution.adapter.out.ledger;
 
+import io.micrometer.observation.ObservationRegistry;
 import chnu.edu.distribution.application.DependencyUnavailableException;
 import chnu.edu.distribution.application.port.HolderRegister;
 import chnu.edu.distribution.domain.Holder;
@@ -22,11 +23,12 @@ public class LedgerHoldersClient implements HolderRegister {
     private final ServiceTokenProvider tokens;
     private final CircuitBreaker circuitBreaker;
 
-    public LedgerHoldersClient(String baseUrl, ServiceTokenProvider tokens, CircuitBreaker circuitBreaker) {
+    public LedgerHoldersClient(String baseUrl, ServiceTokenProvider tokens, CircuitBreaker circuitBreaker,
+                               ObservationRegistry observations) {
         JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory(
                 HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).connectTimeout(TIMEOUT).build());
         factory.setReadTimeout(TIMEOUT);
-        this.http = RestClient.builder().baseUrl(baseUrl).requestFactory(factory).build();
+        this.http = RestClient.builder().observationRegistry(observations).baseUrl(baseUrl).requestFactory(factory).build();
         this.tokens = tokens;
         this.circuitBreaker = circuitBreaker;
     }

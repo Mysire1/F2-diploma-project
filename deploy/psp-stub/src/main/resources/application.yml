@@ -13,6 +13,35 @@ server:
     include-message: never
 
 management:
+  tracing:
+    sampling:
+      probability: 1.0
+    export:
+      enabled: ${OTEL_EXPORT_ENABLED:false}
+  logging:
+    export:
+      otlp:
+        enabled: ${OTEL_EXPORT_ENABLED:false}
+  opentelemetry:
+    tracing:
+      export:
+        otlp:
+          endpoint: ${OTEL_COLLECTOR_URL:http://localhost:4318}/v1/traces
+    logging:
+      export:
+        otlp:
+          endpoint: ${OTEL_COLLECTOR_URL:http://localhost:4318}/v1/logs
+  otlp:
+    metrics:
+      export:
+        enabled: ${OTEL_EXPORT_ENABLED:false}
+        url: ${OTEL_COLLECTOR_URL:http://localhost:4318}/v1/metrics
+        step: 15s
+        base-time-unit: seconds
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
   endpoints:
     web:
       exposure:
@@ -41,3 +70,8 @@ psp:
     create-failure: ${PSP_FAULT_CREATE_FAILURE:false}
     drop-webhooks: ${PSP_FAULT_DROP_WEBHOOKS:false}
     ignore-cancel: ${PSP_FAULT_IGNORE_CANCEL:false}
+
+observability:
+  logs:
+    otlp:
+      enabled: ${OTEL_EXPORT_ENABLED:false}

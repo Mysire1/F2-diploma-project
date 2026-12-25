@@ -6,6 +6,7 @@ import chnu.edu.ledger.application.port.LedgerRepository;
 import chnu.edu.ledger.application.port.PaymentGateway;
 import chnu.edu.ledger.application.port.ProcessedMessages;
 import chnu.edu.ledger.application.port.SagaRepository;
+import chnu.edu.ledger.application.port.TraceContext;
 import chnu.edu.ledger.application.port.TransactionRunner;
 import chnu.edu.ledger.domain.Account;
 import chnu.edu.ledger.domain.AccountType;
@@ -42,11 +43,20 @@ public final class InvestmentSagaOrchestrator {
     private final UuidV7Generator ids;
     private final Clock clock;
     private final Duration paymentDeadline;
+    private final TraceContext traces;
 
     public InvestmentSagaOrchestrator(SagaRepository sagas, ProcessedMessages processed, LedgerRepository ledger,
                                       EventPublisher events,
                                       PaymentGateway payments, TransactionRunner transactions, UuidV7Generator ids,
                                       Clock clock, Duration paymentDeadline) {
+        this(sagas, processed, ledger, events, payments, transactions, ids, clock, paymentDeadline, TraceContext.NONE);
+    }
+
+    public InvestmentSagaOrchestrator(SagaRepository sagas, ProcessedMessages processed, LedgerRepository ledger,
+                                      EventPublisher events,
+                                      PaymentGateway payments, TransactionRunner transactions, UuidV7Generator ids,
+                                      Clock clock, Duration paymentDeadline, TraceContext traces) {
+        this.traces = Objects.requireNonNull(traces, "traces");
         this.sagas = Objects.requireNonNull(sagas, "sagas");
         this.processed = Objects.requireNonNull(processed, "processed");
         this.ledger = Objects.requireNonNull(ledger, "ledger");
@@ -73,8 +83,8 @@ public final class InvestmentSagaOrchestrator {
             }
             InvestmentSaga.Started started = InvestmentSaga.start(ids.next(), event.investmentId(),
                     event.campaignId(), event.amountMinor(), now, paymentDeadline);
-            return sagas.insert(new SagaRecord(started.saga(), event.investorId(), event.shares(), null, null, now),
-                    now);
+            return sagas.insert(new SagaRecord(started.saga(), event.investorId(), event.shares(), null, null, now,
+                    traces.current()), now);
         });
     }
 
@@ -83,7 +93,8 @@ public final class InvestmentSagaOrchestrator {
             Instant now = clock.instant();
             List<SagaRecord> due = sagas.lockDuePaymentRequests(now, limit);
             for (SagaRecord record : due) {
-                sagas.update(requestPayment(record, now), now);
+                sagas.update(traces.continueTrace(record.traceparent(), "saga payment request",
+                        () -> requestPayment(record, now)), now);
             }
             return due.size();
         });

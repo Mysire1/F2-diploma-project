@@ -1,5 +1,6 @@
 package chnu.edu.portfolio.config;
 
+import io.micrometer.observation.ObservationRegistry;
 import chnu.edu.portfolio.adapter.out.scoring.ClientCredentialsTokenProvider;
 import chnu.edu.portfolio.adapter.out.scoring.ScoringRestClient;
 import chnu.edu.portfolio.adapter.out.scoring.ServiceTokenProvider;
@@ -51,8 +52,8 @@ public class PortfolioConfiguration {
 
     @Bean
     ScoringGateway scoringGateway(PortfolioProperties properties, ServiceTokenProvider tokens,
-                                  CircuitBreaker scoringCircuitBreaker) {
-        return new ScoringRestClient(properties.scoring().baseUrl(), tokens, scoringCircuitBreaker);
+                                  CircuitBreaker scoringCircuitBreaker, ObservationRegistry observations) {
+        return new ScoringRestClient(properties.scoring().baseUrl(), tokens, scoringCircuitBreaker, observations);
     }
 
     @Bean

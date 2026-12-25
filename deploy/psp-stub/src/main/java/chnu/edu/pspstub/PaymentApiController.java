@@ -1,5 +1,7 @@
 package chnu.edu.pspstub;
 
+import chnu.edu.observability.OutboxTracing;
+import org.springframework.beans.factory.ObjectProvider;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
@@ -21,10 +23,13 @@ import org.springframework.web.bind.annotation.RestController;
 class PaymentApiController {
 
     private final PaymentStore payments;
+    private final ObjectProvider<OutboxTracing> tracing;
     private final Faults faults;
     private final PspProperties properties;
 
-    PaymentApiController(PaymentStore payments, Faults faults, PspProperties properties) {
+    PaymentApiController(PaymentStore payments, Faults faults, PspProperties properties,
+                         ObjectProvider<OutboxTracing> tracing) {
+        this.tracing = tracing;
         this.payments = payments;
         this.faults = faults;
         this.properties = properties;
@@ -49,7 +54,7 @@ class PaymentApiController {
         if (faults.createFailure()) {
             return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(Map.of("error", "unavailable"));
         }
-        PaymentStore.Created created = payments.create(request.orderRef(), request.amountMinor());
+        PaymentStore.Created created = payments.create(request.orderRef(), request.amountMinor(), currentTraceparent());
         Payment payment = created.payment();
         if (payment.amountMinor() != request.amountMinor()) {
             return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("error", "amount-mismatch"));
@@ -117,5 +122,10 @@ class PaymentApiController {
 
     private static ResponseEntity<?> unauthorized() {
         return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(Map.of("error", "unauthorized"));
+    }
+
+    private String currentTraceparent() {
+        OutboxTracing outboxTracing = tracing.getIfAvailable();
+        return outboxTracing == null ? null : outboxTracing.currentTraceparent();
     }
 }

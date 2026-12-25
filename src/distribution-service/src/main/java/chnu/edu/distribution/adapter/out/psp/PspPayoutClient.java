@@ -1,5 +1,6 @@
 package chnu.edu.distribution.adapter.out.psp;
 
+import io.micrometer.observation.ObservationRegistry;
 import chnu.edu.distribution.application.DependencyUnavailableException;
 import chnu.edu.distribution.application.port.PayoutGateway;
 import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
@@ -19,11 +20,12 @@ public class PspPayoutClient implements PayoutGateway {
     private final RestClient http;
     private final CircuitBreaker circuitBreaker;
 
-    public PspPayoutClient(String baseUrl, String apiKey, CircuitBreaker circuitBreaker) {
+    public PspPayoutClient(String baseUrl, String apiKey, CircuitBreaker circuitBreaker,
+                           ObservationRegistry observations) {
         JdkClientHttpRequestFactory factory = new JdkClientHttpRequestFactory(
                 HttpClient.newBuilder().version(HttpClient.Version.HTTP_1_1).connectTimeout(TIMEOUT).build());
         factory.setReadTimeout(TIMEOUT);
-        this.http = RestClient.builder().baseUrl(baseUrl).requestFactory(factory)
+        this.http = RestClient.builder().observationRegistry(observations).baseUrl(baseUrl).requestFactory(factory)
                 .defaultHeader("X-Api-Key", apiKey).build();
         this.circuitBreaker = circuitBreaker;
     }

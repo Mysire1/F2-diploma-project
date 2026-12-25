@@ -22,13 +22,13 @@ public class PaymentStore {
     public record Created(Payment payment, boolean fresh) {
     }
 
-    public Created create(UUID orderRef, long amountMinor) {
+    public Created create(UUID orderRef, long amountMinor, String traceparent) {
         Payment existing = byOrderRef.get(orderRef);
         if (existing != null) {
             return new Created(existing, false);
         }
         Payment candidate = new Payment(UUID.randomUUID(), orderRef, amountMinor, PaymentStatus.PENDING,
-                clock.instant(), clock.instant());
+                clock.instant(), clock.instant(), traceparent);
         Payment stored = byOrderRef.putIfAbsent(orderRef, candidate);
         if (stored != null) {
             return new Created(stored, false);

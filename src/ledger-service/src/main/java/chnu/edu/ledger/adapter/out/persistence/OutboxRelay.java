@@ -9,8 +9,10 @@ import java.util.Map;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import chnu.edu.observability.OutboxTracing;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
@@ -29,9 +31,12 @@ class OutboxRelay {
     private final TransactionTemplate transactions;
     private final Clock clock;
     private final String topic;
+    private final ObjectProvider<OutboxTracing> tracing;
 
     OutboxRelay(Repositories.Outbox outbox, KafkaTemplate<String, String> kafka, ObjectMapper objectMapper,
-                TransactionTemplate transactions, Clock clock, @Value("${ledger.topics.events}") String topic) {
+                TransactionTemplate transactions, Clock clock, @Value("${ledger.topics.events}") String topic,
+                ObjectProvider<OutboxTracing> tracing) {
+        this.tracing = tracing;
         this.outbox = outbox;
         this.kafka = kafka;
         this.objectMapper = objectMapper;
@@ -55,10 +60,22 @@ class OutboxRelay {
     private int publishBatch() {
         List<OutboxEntity> pending = outbox.lockUnpublished(BATCH);
         for (OutboxEntity event : pending) {
-            send(event);
+            sendTraced(event);
             event.publishedAt = clock.instant();
         }
         return pending.size();
+    }
+
+    private void sendTraced(OutboxEntity event) {
+        OutboxTracing outboxTracing = tracing.getIfAvailable();
+        if (outboxTracing == null) {
+            send(event);
+            return;
+        }
+        outboxTracing.inSpan(event.traceparent, "outbox " + event.eventType, () -> {
+            send(event);
+            return null;
+        });
     }
 
     private void send(OutboxEntity event) {

@@ -6,6 +6,7 @@ dependencies {
     implementation platform(libs.spring.boot.dependencies)
     implementation libs.spring.boot.starter.webmvc
     implementation libs.spring.boot.starter.actuator
+    implementation project(':observability')
     implementation libs.spring.boot.starter.validation
     implementation libs.spring.boot.starter.mail
     implementation libs.spring.boot.starter.kafka

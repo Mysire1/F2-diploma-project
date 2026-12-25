@@ -1,5 +1,6 @@
 package chnu.edu.matching.service.config;
 
+import io.micrometer.observation.ObservationRegistry;
 import chnu.edu.common.id.UuidV7Generator;
 import chnu.edu.matching.MatchingEngine;
 import chnu.edu.matching.service.adapter.in.websocket.ExecutionsWebSocketHandler;
@@ -109,9 +110,9 @@ public class MatchingConfiguration {
 
     @Bean(destroyMethod = "close")
     LedgerRestClient ledgerRestClient(ServiceTokenProvider tokens, CircuitBreaker ledgerCircuitBreaker,
-                                      MatchingProperties properties) {
+                                      MatchingProperties properties, ObservationRegistry observations) {
         return new LedgerRestClient(properties.ledger().baseUrl(), tokens, ledgerCircuitBreaker,
-                properties.ledger().retryBaseDelay());
+                properties.ledger().retryBaseDelay(), observations);
     }
 
     @Bean

@@ -2,6 +2,7 @@ package chnu.edu.gateway.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import java.net.ConnectException;
 import java.util.concurrent.TimeoutException;
 import org.junit.jupiter.api.DisplayName;
@@ -43,5 +44,20 @@ class GatewayWebTest {
         assertThat(InternalPathFilter.isInternal("/internal")).isTrue();
         assertThat(InternalPathFilter.isInternal("/internals")).isFalse();
         assertThat(InternalPathFilter.isInternal("/api/v1/internal")).isFalse();
+    }
+
+    @Test
+    @DisplayName("2.4.8: 403 and 404 on identifier endpoints are counted per subject for the enumeration alert")
+    void countsDenialsPerSubject() {
+        SimpleMeterRegistry registry = new SimpleMeterRegistry();
+        SecurityDenialMetrics metrics = new SecurityDenialMetrics(registry);
+
+        metrics.count(HttpStatus.NOT_FOUND, "alice");
+        metrics.count(HttpStatus.FORBIDDEN, "alice");
+        metrics.count(HttpStatus.OK, "alice");
+        metrics.count(HttpStatus.NOT_FOUND, "bob");
+
+        assertThat(registry.get(SecurityDenialMetrics.METRIC).tag("sub", "alice").counter().count()).isEqualTo(2.0);
+        assertThat(registry.get(SecurityDenialMetrics.METRIC).tag("sub", "bob").counter().count()).isEqualTo(1.0);
     }
 }

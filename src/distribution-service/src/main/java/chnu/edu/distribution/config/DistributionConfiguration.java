@@ -1,5 +1,6 @@
 package chnu.edu.distribution.config;
 
+import io.micrometer.observation.ObservationRegistry;
 import chnu.edu.common.id.UuidV7Generator;
 import chnu.edu.distribution.adapter.out.ledger.ClientCredentialsTokenProvider;
 import chnu.edu.distribution.adapter.out.ledger.LedgerHoldersClient;
@@ -79,14 +80,16 @@ public class DistributionConfiguration {
 
     @Bean
     HolderRegister holderRegister(DistributionProperties properties, ServiceTokenProvider tokens,
-                                  CircuitBreakerRegistry registry) {
-        return new LedgerHoldersClient(properties.ledger().baseUrl(), tokens, breaker(registry, "ledger"));
+                                  CircuitBreakerRegistry registry, ObservationRegistry observations) {
+        return new LedgerHoldersClient(properties.ledger().baseUrl(), tokens, breaker(registry, "ledger"),
+                observations);
     }
 
     @Bean
-    PayoutGateway payoutGateway(DistributionProperties properties, CircuitBreakerRegistry registry) {
+    PayoutGateway payoutGateway(DistributionProperties properties, CircuitBreakerRegistry registry,
+                                ObservationRegistry observations) {
         return new PspPayoutClient(properties.psp().baseUrl(), properties.psp().apiKey(),
-                breaker(registry, "payment-provider"));
+                breaker(registry, "payment-provider"), observations);
     }
 
     @Bean

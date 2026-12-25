@@ -11,8 +11,10 @@ import java.util.UUID;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
+import chnu.edu.observability.OutboxTracing;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.kafka.core.KafkaTemplate;
@@ -27,7 +29,7 @@ class OutboxRelay {
     private static final int BATCH = 100;
 
     private record Pending(UUID id, String aggregateType, UUID aggregateId, String eventType, String payload,
-                           Timestamp createdAt) {
+                           Timestamp createdAt, String traceparent) {
     }
 
     private final JdbcClient jdbc;
@@ -36,9 +38,12 @@ class OutboxRelay {
     private final TransactionTemplate transactions;
     private final Clock clock;
     private final String topic;
+    private final ObjectProvider<OutboxTracing> tracing;
 
     OutboxRelay(JdbcClient jdbc, KafkaTemplate<String, String> kafka, ObjectMapper objectMapper,
-                TransactionTemplate transactions, Clock clock, @Value("${campaign.topics.events}") String topic) {
+                TransactionTemplate transactions, Clock clock, @Value("${campaign.topics.events}") String topic,
+                ObjectProvider<OutboxTracing> tracing) {
+        this.tracing = tracing;
         this.jdbc = jdbc;
         this.kafka = kafka;
         this.objectMapper = objectMapper;
@@ -61,20 +66,32 @@ class OutboxRelay {
 
     private int publishBatch() {
         List<Pending> pending = jdbc.sql("""
-                SELECT id, aggregate_type, aggregate_id, event_type, payload::text AS payload, created_at
+                SELECT id, aggregate_type, aggregate_id, event_type, payload::text AS payload, created_at, traceparent
                 FROM campaign_outbox WHERE published_at IS NULL ORDER BY created_at LIMIT ? FOR UPDATE SKIP LOCKED
                 """)
                 .param(BATCH)
                 .query((rs, n) -> new Pending(rs.getObject("id", UUID.class), rs.getString("aggregate_type"),
                         rs.getObject("aggregate_id", UUID.class), rs.getString("event_type"), rs.getString("payload"),
-                        rs.getTimestamp("created_at")))
+                        rs.getTimestamp("created_at"), rs.getString("traceparent")))
                 .list();
         for (Pending event : pending) {
-            send(event);
+            sendTraced(event);
             jdbc.sql("UPDATE campaign_outbox SET published_at = ? WHERE id = ?")
                     .params(Timestamp.from(clock.instant()), event.id()).update();
         }
         return pending.size();
+    }
+
+    private void sendTraced(Pending event) {
+        OutboxTracing outboxTracing = tracing.getIfAvailable();
+        if (outboxTracing == null) {
+            send(event);
+            return;
+        }
+        outboxTracing.inSpan(event.traceparent(), "outbox " + event.eventType(), () -> {
+            send(event);
+            return null;
+        });
     }
 
     private void send(Pending event) {

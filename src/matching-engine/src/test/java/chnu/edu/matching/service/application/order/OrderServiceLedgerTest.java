@@ -1,5 +1,6 @@
 package chnu.edu.matching.service.application.order;
 
+import io.micrometer.observation.ObservationRegistry;
 import static com.github.tomakehurst.wiremock.client.WireMock.aResponse;
 import static com.github.tomakehurst.wiremock.client.WireMock.delete;
 import static com.github.tomakehurst.wiremock.client.WireMock.deleteRequestedFor;
@@ -72,7 +73,7 @@ class OrderServiceLedgerTest {
                 .recordExceptions(ResourceAccessException.class, HttpServerErrorException.class)
                 .build());
         ledger = new LedgerRestClient(ledgerServer.baseUrl(), () -> "service-token", circuitBreaker,
-                Duration.ofMillis(50));
+                Duration.ofMillis(50), ObservationRegistry.NOOP);
         cancels = new CancelRequests();
         CommandJournal journal = (instrumentId, command) -> journalBehaviour.accept(command);
         service = new OrderService(ledger, journal, cancels, Clock.fixed(NOW, ZoneOffset.UTC), Duration.ofMillis(300));

@@ -100,6 +100,9 @@ class JdbcSagaRepository implements SagaRepository {
         if (record.paymentUrl() != null) {
             payload.put("paymentUrl", record.paymentUrl());
         }
+        if (record.traceparent() != null) {
+            payload.put("traceparent", record.traceparent());
+        }
         if (record.nextAttemptAt() != null) {
             payload.put("nextAttemptAt", record.nextAttemptAt().toString());
         }
@@ -124,7 +127,8 @@ class JdbcSagaRepository implements SagaRepository {
                 rs.getInt("attempts"));
         return new SagaRecord(saga, UUID.fromString(payload.path("investorId").asString()),
                 payload.path("shares").asLong(), text(payload, "paymentId"), text(payload, "paymentUrl"),
-                payload.hasNonNull("nextAttemptAt") ? Instant.parse(payload.path("nextAttemptAt").asString()) : null);
+                payload.hasNonNull("nextAttemptAt") ? Instant.parse(payload.path("nextAttemptAt").asString()) : null,
+                text(payload, "traceparent"));
     }
 
     private static String text(JsonNode node, String field) {
