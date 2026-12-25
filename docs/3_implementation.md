@@ -698,6 +698,25 @@ Gateway перевіряє підпис токена за ключами JWKS Ke
 
 Перше сканування образів на Spring Boot 3.5.16 знайшло критичні вразливості в Tomcat, Spring Framework 6.2 і клієнті Kafka 3.9. Дві останні виправлено лише в нових мажорних версіях, тому сервіси переведено на Spring Boot 4.2.1, Spring Cloud 2026.0.1 і Jackson 3 (ADR-004). Після переходу Trivy не знаходить вразливостей рівня Critical з виправленням у жодному образі, а Gitleaks не знаходить секретів в історії комітів. Результат OWASP Dependency-Check: TBD: виміряти (перший повний запуск `dependencyCheckAggregate` із завантаженою базою NVD).
 
+### 3.10.3. Розгортання в Kubernetes
+
+Helm-чарт `deploy/helm/crowdinvest` описує систему для кластера Kubernetes. Шаблони сервісів не дублюються: Deployment, Service, ConfigMap і HorizontalPodAutoscaler генеруються циклом за переліком сервісів у `values.yaml`, де для кожного задано порт, змінні середовища й посилання на ключі Secret. Об'єкти чарту наведено в таблиці 3.15.
+
+Таблиця 3.15 – Об'єкти Helm-чарту
+
+| Об'єкт | Призначення |
+| --- | --- |
+| Deployment, Service, ConfigMap для 9 сервісів і Web UI | Образи з GHCR; змінні середовища з ConfigMap; секрети з Secret через `secretKeyRef` |
+| HorizontalPodAutoscaler для 7 сервісів без локального стану | Від 2 реплік за замовчуванням, поріг CPU 70 % ([SRS-NFR-SCAL-01](srs.md#srs-nfr-scal-01)); Matching Engine Service і імітатор провайдера мають одну репліку зі стратегією `Recreate` |
+| Secret | Секрети клієнтів Keycloak, ключі провайдера, паролі баз; у `values.yaml` лише заглушки, для реального розгортання передається `secrets.existingSecret` |
+| NetworkPolicy | Заборона вхідного трафіку за замовчуванням і дозволені потоки: Ingress → API Gateway і Web UI, API Gateway → сервіси, Portfolio → Scoring, Matching Engine і Distribution → Ledger (IM-25), сервіси → свої бази, Kafka, Redis, Keycloak |
+| Ingress | `app.crowdinvest.local` (Web UI, `/api` і `/ws` → API Gateway), `auth.crowdinvest.local` (Keycloak), `psp.crowdinvest.local` (імітатор провайдера); TLS, тіло до 16 КіБ |
+| PostgreSQL, Kafka, Redis, Keycloak, Mailpit | Інфраструктура для навчального кластера (`infrastructure.enabled`): окрема база й роль для кожного сервісу в одному сервері PostgreSQL, Kafka в режимі KRaft, realm Keycloak з того самого файлу, що й для Docker Compose |
+
+Для кожного контейнера сервісу задано перевірки `startupProbe`, `readinessProbe` і `livenessProbe` на `/actuator/health`, ліміти 1 CPU і 768 МіБ, запуск без прав root, файлову систему лише для читання, заборону підвищення привілеїв і відкинуті capabilities. Сервіси з базою даних чекають на доступність PostgreSQL в init-контейнері, тому під час першого встановлення не перезапускаються. Адреса Keycloak для вебінтерфейсу передається під час виконання через `config.js` з ConfigMap, тому той самий образ працює і в Docker Compose, і в кластері.
+
+Чарт перевірено в minikube 1.39 (Kubernetes 1.37, 6 vCPU, 6 ГБ) із доповненнями ingress-nginx і metrics-server; сирі дані — у `experiments/2026-12-25-helm-minikube/`. Команда `helm install` завершується без помилок, а всі 15 подів переходять у стан Ready за 32 с без перезапусків (два повтори з порожнім простором імен) ([SRS-NFR-INFRA-01](srs.md#srs-nfr-infra-01)). Через Ingress пройдено вхід інвестора з PKCE, запити до сервісів через API Gateway і виклик Ledger сервісним токеном; `/internal/` повертає 404. Для навчального кластера `values-minikube.yaml` знижує запити ресурсів і мінімальну кількість реплік HPA до 1. Стандартна мережа minikube не застосовує NetworkPolicy, тому політики перевірено лише створенням об'єктів. Перевірку `helm lint` і `helm template` додано в CI.
+
 ## 3.11. Спостережуваність
 
 ## 3.12. Тестування та експериментальне дослідження

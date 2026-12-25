@@ -167,7 +167,7 @@
 - **SRS:** SEC-06, QUAL-01, DATA-01 (правило Sonar на `double`/`float` для грошей).
 - **Записка:** 3.10 «Конвеєр CI/CD».
 
-### [ ] M6.4. Helm і Kubernetes
+### [x] M6.4. Helm і Kubernetes
 
 - `deploy/helm/crowdinvest`: Deployments, Services, ConfigMaps, Secrets (без реальних значень), readiness і liveness-проби, HPA (CPU 70 %, 2–N реплік) для сервісів без стану, NetworkPolicy (резервування лише від рушія), Ingress.
 - Перевірка в kind або minikube: `helm install` без помилок.
