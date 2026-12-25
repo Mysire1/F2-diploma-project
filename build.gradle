@@ -1,5 +1,40 @@
 plugins {
     alias(libs.plugins.spring.boot) apply false
+    alias(libs.plugins.dependency.check)
+    alias(libs.plugins.sonarqube)
+}
+
+dependencyCheck {
+    failBuildOnCVSS = 9.0f
+    formats = ['HTML', 'JSON']
+    scanConfigurations = ['runtimeClasspath']
+    suppressionFile = file('config/dependency-check-suppressions.xml').path
+    nvd {
+        apiKey = System.getenv('NVD_API_KEY') ?: ''
+        delay = System.getenv('NVD_API_KEY') ? 0 : 6000
+    }
+    analyzers {
+        assemblyEnabled = false
+        nodeAudit {
+            enabled = false
+        }
+        retirejs {
+            enabled = false
+        }
+        ossIndex {
+            enabled = false
+        }
+    }
+}
+
+sonar {
+    properties {
+        property 'sonar.projectKey', System.getenv('SONAR_PROJECT_KEY') ?: 'Mysire1_F2-diploma-project'
+        property 'sonar.organization', System.getenv('SONAR_ORGANIZATION') ?: 'mysire1'
+        property 'sonar.host.url', System.getenv('SONAR_HOST_URL') ?: 'https://sonarcloud.io'
+        property 'sonar.qualitygate.wait', 'true'
+        property 'sonar.exclusions', '**/build/**,src/web-ui/**'
+    }
 }
 
 def catalog = libs
