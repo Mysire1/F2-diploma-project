@@ -20,6 +20,7 @@ x-keycloak-env: &keycloak-env
 
 services:
   kafka:
+    mem_limit: 1g
     image: apache/kafka:4.4.0
     hostname: kafka
     ports:
@@ -38,6 +39,7 @@ services:
       KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
       KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
       KAFKA_AUTO_CREATE_TOPICS_ENABLE: "false"
+      KAFKA_HEAP_OPTS: "-Xms512m -Xmx512m"
     volumes:
       - kafka-data:/var/lib/kafka/data
     healthcheck:
@@ -48,6 +50,7 @@ services:
       start_period: 20s
 
   redis:
+    mem_limit: 256m
     image: redis:7.4.12-alpine
     command: ["redis-server", "--appendonly", "yes"]
     ports:
@@ -61,6 +64,7 @@ services:
       retries: 10
 
   matching-db:
+    mem_limit: 256m
     image: postgres:16.16-alpine
     environment:
       POSTGRES_DB: ${MATCHING_DB_NAME:-matching}
@@ -77,6 +81,7 @@ services:
       retries: 10
 
   ledger-db:
+    mem_limit: 256m
     image: postgres:16.16-alpine
     environment:
       POSTGRES_DB: ${LEDGER_DB_NAME:-ledger}
@@ -93,6 +98,7 @@ services:
       retries: 10
 
   campaign-db:
+    mem_limit: 256m
     image: postgres:16.16-alpine
     environment:
       POSTGRES_DB: ${CAMPAIGN_DB_NAME:-campaign}
@@ -109,6 +115,7 @@ services:
       retries: 10
 
   scoring-db:
+    mem_limit: 256m
     image: postgres:16.16-alpine
     environment:
       POSTGRES_DB: ${SCORING_DB_NAME:-scoring}
@@ -125,6 +132,7 @@ services:
       retries: 10
 
   portfolio-db:
+    mem_limit: 256m
     image: postgres:16.16-alpine
     environment:
       POSTGRES_DB: ${PORTFOLIO_DB_NAME:-portfolio}
@@ -141,6 +149,7 @@ services:
       retries: 10
 
   distribution-db:
+    mem_limit: 256m
     image: postgres:16.16-alpine
     environment:
       POSTGRES_DB: ${DISTRIBUTION_DB_NAME:-distribution}
@@ -157,18 +166,21 @@ services:
       retries: 10
 
   mailpit:
+    mem_limit: 128m
     image: axllent/mailpit:v1.35.1
     ports:
       - "127.0.0.1:${MAILPIT_SMTP_PORT:-1025}:1025"
       - "127.0.0.1:${MAILPIT_UI_PORT:-8025}:8025"
 
   keycloak:
+    mem_limit: 1g
     image: quay.io/keycloak/keycloak:26.8.4
     command: ["start-dev", "--import-realm", "--http-port=8180", "--health-enabled=true"]
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USER:-admin}
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-change-me}
       KC_HOSTNAME: http://localhost:${KEYCLOAK_PORT:-8180}
+      JAVA_OPTS_KC_HEAP: "-XX:MaxRAMPercentage=65"
       KC_REALM_SSL_REQUIRED: ${KC_REALM_SSL_REQUIRED:-none}
       DEMO_USER_PASSWORD: ${DEMO_USER_PASSWORD:-change-me-demo}
       MATCHING_CLIENT_SECRET: ${MATCHING_CLIENT_SECRET:-change-me}
@@ -462,6 +474,7 @@ services:
       api-gateway: {condition: service_healthy}
 
   otel-collector:
+    mem_limit: 1g
     image: otel/opentelemetry-collector-contrib:0.167.0
     command: ["--config=/etc/otelcol/config.yaml"]
     volumes:
@@ -470,11 +483,14 @@ services:
       - "127.0.0.1:4318:4318"
 
   jaeger:
+    mem_limit: 2g
     image: jaegertracing/jaeger:2.23.0
+    command: ["--set=extensions.jaeger_storage.backends.some_storage.memory.max_traces=20000"]
     ports:
       - "127.0.0.1:${JAEGER_UI_PORT:-16686}:16686"
 
   prometheus:
+    mem_limit: 512m
     image: prom/prometheus:v3.17.0
     command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.retention.time=7d"]
     volumes:
@@ -484,6 +500,7 @@ services:
       - "127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"
 
   alertmanager:
+    mem_limit: 128m
     image: prom/alertmanager:v0.35.1
     command: ["--config.file=/etc/alertmanager/alertmanager.yml"]
     volumes:
@@ -492,12 +509,14 @@ services:
       - "127.0.0.1:${ALERTMANAGER_PORT:-9093}:9093"
 
   loki:
+    mem_limit: 512m
     image: grafana/loki:3.6.24
     command: ["-config.file=/etc/loki/loki.yaml"]
     volumes:
       - ./observability/loki.yaml:/etc/loki/loki.yaml:ro
 
   grafana:
+    mem_limit: 256m
     image: grafana/grafana:13.4.1
     environment:
       GF_AUTH_ANONYMOUS_ENABLED: "true"
