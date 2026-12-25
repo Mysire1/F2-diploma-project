@@ -30,6 +30,7 @@ dependencies {
     testImplementation libs.testcontainers.kafka
     testImplementation libs.testcontainers.postgresql
     testImplementation libs.archunit.junit5
+    testImplementation testFixtures(project(':common'))
     testImplementation libs.spring.boot.starter.security.test
     testImplementation libs.wiremock.standalone
     testImplementation libs.swagger.request.validator.core

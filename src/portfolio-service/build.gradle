@@ -27,6 +27,7 @@ dependencies {
     testImplementation libs.testcontainers.junit.jupiter
     testImplementation libs.testcontainers.postgresql
     testImplementation libs.archunit.junit5
+    testImplementation testFixtures(project(':common'))
     testImplementation libs.swagger.request.validator.core
     testImplementation libs.wiremock.standalone
 }

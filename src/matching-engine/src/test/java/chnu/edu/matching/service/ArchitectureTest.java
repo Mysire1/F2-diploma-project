@@ -2,6 +2,7 @@ package chnu.edu.matching.service;
 
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 
+import chnu.edu.common.arch.MoneyRules;
 import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.junit.AnalyzeClasses;
 import com.tngtech.archunit.junit.ArchTest;
@@ -31,4 +32,10 @@ class ArchitectureTest {
             .or().resideInAPackage("chnu.edu.matching.command..")
             .or().resideInAPackage("chnu.edu.matching.event..")
             .should().dependOnClassesThat().resideInAnyPackage("org.springframework..", "chnu.edu.matching.service..");
+
+    @ArchTest
+    static final ArchRule minorUnitsAreLong = MoneyRules.MINOR_UNITS_ARE_LONG;
+
+    @ArchTest
+    static final ArchRule noFloatingMoney = MoneyRules.NO_FLOATING_MONEY;
 }

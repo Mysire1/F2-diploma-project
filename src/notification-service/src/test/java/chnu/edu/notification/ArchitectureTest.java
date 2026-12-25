@@ -2,6 +2,7 @@ package chnu.edu.notification;
 
 import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
 
+import chnu.edu.common.arch.MoneyRules;
 import com.tngtech.archunit.core.importer.ImportOption;
 import com.tngtech.archunit.junit.AnalyzeClasses;
 import com.tngtech.archunit.junit.ArchTest;
@@ -27,4 +28,10 @@ class ArchitectureTest {
     static final ArchRule coreDoesNotDependOnAdapters = noClasses()
             .that().resideInAnyPackage("..notification.domain..", "..notification.application..")
             .should().dependOnClassesThat().resideInAPackage("..adapter..");
+
+    @ArchTest
+    static final ArchRule minorUnitsAreLong = MoneyRules.MINOR_UNITS_ARE_LONG;
+
+    @ArchTest
+    static final ArchRule noFloatingMoney = MoneyRules.NO_FLOATING_MONEY;
 }

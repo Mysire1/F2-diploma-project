@@ -1,5 +1,11 @@
 plugins {
     id 'java-library'
+    id 'java-test-fixtures'
+}
+
+dependencies {
+    testFixturesApi libs.archunit.junit5
+    testRuntimeOnly project(':matching-core')
 }
 
 tasks.named('jacocoTestCoverageVerification') {
