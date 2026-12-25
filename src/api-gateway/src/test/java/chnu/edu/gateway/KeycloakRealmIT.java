@@ -50,6 +50,7 @@ class KeycloakRealmIT {
 
     static final GenericContainer<?> KEYCLOAK = new GenericContainer<>("quay.io/keycloak/keycloak:26.8.4")
             .withExposedPorts(8080)
+            .withEnv("KC_REALM_SSL_REQUIRED", "none")
             .withEnv("KC_BOOTSTRAP_ADMIN_USERNAME", "admin")
             .withEnv("KC_BOOTSTRAP_ADMIN_PASSWORD", ADMIN_PASSWORD)
             .withEnv("DEMO_USER_PASSWORD", DEMO_PASSWORD)
@@ -276,15 +277,13 @@ class KeycloakRealmIT {
     @Test
     @DisplayName("SRS-FUN-20: passwords are stored as Argon2id with 7168 KiB memory and 5 iterations")
     void hashesPasswordsWithArgon2() throws Exception {
-        HttpResponse<String> admin = postForm("http://" + KEYCLOAK.getHost() + ":" + KEYCLOAK.getMappedPort(8080)
-                        + "/realms/master/protocol/openid-connect/token",
-                Map.of("grant_type", "password", "client_id", "admin-cli", "username", "admin",
-                        "password", ADMIN_PASSWORD), null);
-        String token = JSON.readTree(admin.body()).path("access_token").asText();
-        String url = issuer().replace("/realms/", "/admin/realms/") + "/users/" + INVESTOR_ID + "/credentials";
+        String kcadm = "/opt/keycloak/bin/kcadm.sh";
+        assertThat(KEYCLOAK.execInContainer(kcadm, "config", "credentials", "--server", "http://localhost:8080",
+                "--realm", "master", "--user", "admin", "--password", ADMIN_PASSWORD).getExitCode()).isZero();
+        String output = KEYCLOAK.execInContainer(kcadm, "get", "users/" + INVESTOR_ID + "/credentials",
+                "-r", "crowdinvest").getStdout();
 
-        JsonNode credentials = JSON.readTree(HTTP.send(HttpRequest.newBuilder(URI.create(url))
-                .header("Authorization", "Bearer " + token).GET().build(), HttpResponse.BodyHandlers.ofString()).body());
+        JsonNode credentials = JSON.readTree(output);
         JsonNode data = JSON.readTree(credentials.get(0).path("credentialData").asText());
 
         assertThat(data.path("algorithm").asText()).isEqualTo("argon2");
