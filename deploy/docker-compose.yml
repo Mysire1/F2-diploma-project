@@ -144,6 +144,23 @@ services:
       - "127.0.0.1:${MAILPIT_SMTP_PORT:-1025}:1025"
       - "127.0.0.1:${MAILPIT_UI_PORT:-8025}:8025"
 
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.8.4
+    command: ["start-dev", "--import-realm", "--http-port=8180"]
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USER:-admin}
+      KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-change-me}
+      KC_HOSTNAME: http://localhost:${KEYCLOAK_PORT:-8180}
+      DEMO_USER_PASSWORD: ${DEMO_USER_PASSWORD:-change-me-demo}
+      MATCHING_CLIENT_SECRET: ${MATCHING_CLIENT_SECRET:-change-me}
+      PORTFOLIO_CLIENT_SECRET: ${PORTFOLIO_CLIENT_SECRET:-change-me}
+      DISTRIBUTION_CLIENT_SECRET: ${DISTRIBUTION_CLIENT_SECRET:-change-me}
+      NOTIFICATION_CLIENT_SECRET: ${NOTIFICATION_CLIENT_SECRET:-change-me}
+    ports:
+      - "127.0.0.1:${KEYCLOAK_PORT:-8180}:8180"
+    volumes:
+      - ./keycloak:/opt/keycloak/data/import:ro
+
 volumes:
   kafka-data:
   redis-data:

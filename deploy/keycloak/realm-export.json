@@ -1,0 +1,577 @@
+{
+  "realm": "crowdinvest",
+  "displayName": "CrowdInvest",
+  "enabled": true,
+  "sslRequired": "external",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "duplicateEmailsAllowed": false,
+  "resetPasswordAllowed": false,
+  "editUsernameAllowed": false,
+  "verifyEmail": false,
+  "defaultSignatureAlgorithm": "RS256",
+  "accessTokenLifespan": 300,
+  "accessTokenLifespanForImplicitFlow": 300,
+  "ssoSessionIdleTimeout": 1800,
+  "ssoSessionMaxLifespan": 36000,
+  "revokeRefreshToken": true,
+  "refreshTokenMaxReuse": 0,
+  "passwordPolicy": "hashAlgorithm(argon2) and length(12) and notUsername",
+  "bruteForceProtected": true,
+  "permanentLockout": false,
+  "failureFactor": 5,
+  "waitIncrementSeconds": 60,
+  "maxFailureWaitSeconds": 900,
+  "minimumQuickLoginWaitSeconds": 60,
+  "quickLoginCheckMilliSeconds": 1000,
+  "maxDeltaTimeSeconds": 43200,
+  "otpPolicyType": "totp",
+  "otpPolicyAlgorithm": "HmacSHA1",
+  "otpPolicyDigits": 6,
+  "otpPolicyPeriod": 30,
+  "otpPolicyLookAheadWindow": 1,
+  "eventsEnabled": true,
+  "eventsExpiration": 31536000,
+  "enabledEventTypes": [
+    "LOGIN",
+    "LOGIN_ERROR",
+    "LOGOUT",
+    "CODE_TO_TOKEN_ERROR",
+    "REFRESH_TOKEN_ERROR",
+    "UPDATE_TOTP",
+    "REMOVE_TOTP",
+    "CLIENT_LOGIN_ERROR",
+    "UPDATE_CREDENTIAL"
+  ],
+  "adminEventsEnabled": true,
+  "adminEventsDetailsEnabled": false,
+  "roles": {
+    "realm": [
+      {
+        "name": "investor",
+        "description": "Інвестор"
+      },
+      {
+        "name": "issuer",
+        "description": "Бізнес-емітент",
+        "composite": true,
+        "composites": {
+          "realm": [
+            "otp-required"
+          ]
+        }
+      },
+      {
+        "name": "verifier",
+        "description": "Верифікатор етапів",
+        "composite": true,
+        "composites": {
+          "realm": [
+            "otp-required"
+          ]
+        }
+      },
+      {
+        "name": "admin",
+        "description": "Адміністратор платформи",
+        "composite": true,
+        "composites": {
+          "realm": [
+            "otp-required"
+          ]
+        }
+      },
+      {
+        "name": "service",
+        "description": "Сервісний обліковий запис"
+      },
+      {
+        "name": "otp-required",
+        "description": "Обов'язковий другий фактор TOTP"
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "web-ui",
+      "name": "CrowdInvest Web UI",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": false,
+      "redirectUris": [
+        "https://app.crowdinvest.local/*",
+        "http://localhost:5173/*"
+      ],
+      "webOrigins": [
+        "https://app.crowdinvest.local",
+        "http://localhost:5173"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "https://app.crowdinvest.local/*##http://localhost:5173/*",
+        "use.refresh.tokens": "true",
+        "access.token.lifespan": "300"
+      },
+      "fullScopeAllowed": false,
+      "protocolMappers": [
+        {
+          "name": "audience-api-gateway",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "api-gateway",
+            "id.token.claim": "false",
+            "access.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        },
+        {
+          "name": "audience-campaign-service",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "campaign-service",
+            "id.token.claim": "false",
+            "access.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        },
+        {
+          "name": "audience-matching-engine",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "matching-engine",
+            "id.token.claim": "false",
+            "access.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        },
+        {
+          "name": "audience-scoring-service",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "scoring-service",
+            "id.token.claim": "false",
+            "access.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        },
+        {
+          "name": "audience-portfolio-service",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "portfolio-service",
+            "id.token.claim": "false",
+            "access.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        },
+        {
+          "name": "audience-distribution-service",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "distribution-service",
+            "id.token.claim": "false",
+            "access.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "matching-engine",
+      "name": "matching-engine",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${MATCHING_CLIENT_SECRET}",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "frontchannelLogout": false,
+      "fullScopeAllowed": false,
+      "attributes": {
+        "access.token.lifespan": "300",
+        "use.refresh.tokens": "false",
+        "client_credentials.use_refresh_token": "false"
+      },
+      "protocolMappers": [
+        {
+          "name": "audience-ledger-service",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "ledger-service",
+            "id.token.claim": "false",
+            "access.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "portfolio-service",
+      "name": "portfolio-service",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${PORTFOLIO_CLIENT_SECRET}",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "frontchannelLogout": false,
+      "fullScopeAllowed": false,
+      "attributes": {
+        "access.token.lifespan": "300",
+        "use.refresh.tokens": "false",
+        "client_credentials.use_refresh_token": "false"
+      },
+      "protocolMappers": [
+        {
+          "name": "audience-scoring-service",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "scoring-service",
+            "id.token.claim": "false",
+            "access.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "distribution-service",
+      "name": "distribution-service",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${DISTRIBUTION_CLIENT_SECRET}",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "frontchannelLogout": false,
+      "fullScopeAllowed": false,
+      "attributes": {
+        "access.token.lifespan": "300",
+        "use.refresh.tokens": "false",
+        "client_credentials.use_refresh_token": "false"
+      },
+      "protocolMappers": [
+        {
+          "name": "audience-ledger-service",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "ledger-service",
+            "id.token.claim": "false",
+            "access.token.claim": "true",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "notification-service",
+      "name": "notification-service",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "clientAuthenticatorType": "client-secret",
+      "secret": "${NOTIFICATION_CLIENT_SECRET}",
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "frontchannelLogout": false,
+      "fullScopeAllowed": false,
+      "attributes": {
+        "access.token.lifespan": "300",
+        "use.refresh.tokens": "false",
+        "client_credentials.use_refresh_token": "false"
+      },
+      "protocolMappers": [],
+      "defaultClientScopes": [
+        "basic",
+        "roles",
+        "acr",
+        "service_account",
+        "kc-admin-api"
+      ]
+    }
+  ],
+  "users": [
+    {
+      "id": "0195f0a0-0000-7000-8000-000000000001",
+      "username": "investor",
+      "email": "investor@crowdinvest.local",
+      "emailVerified": true,
+      "firstName": "Demo",
+      "lastName": "Investor",
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${DEMO_USER_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "default-roles-crowdinvest",
+        "investor"
+      ]
+    },
+    {
+      "id": "0195f0a0-0000-7000-8000-000000000002",
+      "username": "issuer",
+      "email": "issuer@crowdinvest.local",
+      "emailVerified": true,
+      "firstName": "Demo",
+      "lastName": "Issuer",
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${DEMO_USER_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "default-roles-crowdinvest",
+        "issuer"
+      ]
+    },
+    {
+      "id": "0195f0a0-0000-7000-8000-000000000003",
+      "username": "verifier",
+      "email": "verifier@crowdinvest.local",
+      "emailVerified": true,
+      "firstName": "Demo",
+      "lastName": "Verifier",
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${DEMO_USER_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "default-roles-crowdinvest",
+        "verifier"
+      ]
+    },
+    {
+      "id": "0195f0a0-0000-7000-8000-000000000004",
+      "username": "admin",
+      "email": "admin@crowdinvest.local",
+      "emailVerified": true,
+      "firstName": "Demo",
+      "lastName": "Admin",
+      "enabled": true,
+      "credentials": [
+        {
+          "type": "password",
+          "value": "${DEMO_USER_PASSWORD}",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "default-roles-crowdinvest",
+        "admin"
+      ]
+    },
+    {
+      "username": "service-account-matching-engine",
+      "enabled": true,
+      "serviceAccountClientId": "matching-engine",
+      "realmRoles": [
+        "default-roles-crowdinvest",
+        "service"
+      ]
+    },
+    {
+      "username": "service-account-portfolio-service",
+      "enabled": true,
+      "serviceAccountClientId": "portfolio-service",
+      "realmRoles": [
+        "default-roles-crowdinvest",
+        "service"
+      ]
+    },
+    {
+      "username": "service-account-distribution-service",
+      "enabled": true,
+      "serviceAccountClientId": "distribution-service",
+      "realmRoles": [
+        "default-roles-crowdinvest",
+        "service"
+      ]
+    },
+    {
+      "username": "service-account-notification-service",
+      "enabled": true,
+      "serviceAccountClientId": "notification-service",
+      "realmRoles": [
+        "default-roles-crowdinvest",
+        "service"
+      ],
+      "clientRoles": {
+        "realm-management": [
+          "view-users"
+        ]
+      }
+    }
+  ],
+  "scopeMappings": [
+    {
+      "client": "web-ui",
+      "roles": [
+        "investor",
+        "issuer",
+        "verifier",
+        "admin",
+        "otp-required"
+      ]
+    },
+    {
+      "client": "matching-engine",
+      "roles": [
+        "service"
+      ]
+    },
+    {
+      "client": "portfolio-service",
+      "roles": [
+        "service"
+      ]
+    },
+    {
+      "client": "distribution-service",
+      "roles": [
+        "service"
+      ]
+    },
+    {
+      "client": "notification-service",
+      "roles": [
+        "service"
+      ]
+    }
+  ],
+  "clientScopeMappings": {
+    "realm-management": [
+      {
+        "client": "notification-service",
+        "roles": [
+          "view-users"
+        ]
+      }
+    ]
+  },
+  "browserFlow": "crowdinvest browser",
+  "authenticatorConfig": [
+    {
+      "alias": "otp-required-role",
+      "config": {
+        "condUserRole": "otp-required",
+        "negate": "false"
+      }
+    }
+  ],
+  "authenticationFlows": [
+    {
+      "alias": "crowdinvest browser",
+      "description": "Браузерний вхід: пароль і TOTP для привілейованих ролей",
+      "providerId": "basic-flow",
+      "topLevel": true,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticatorFlow": false,
+          "requirement": "ALTERNATIVE",
+          "priority": 10,
+          "userSetupAllowed": false,
+          "authenticator": "auth-cookie"
+        },
+        {
+          "authenticatorFlow": true,
+          "requirement": "ALTERNATIVE",
+          "priority": 20,
+          "userSetupAllowed": false,
+          "flowAlias": "crowdinvest browser forms"
+        }
+      ]
+    },
+    {
+      "alias": "crowdinvest browser forms",
+      "description": "Пароль і умовний другий фактор",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticatorFlow": false,
+          "requirement": "REQUIRED",
+          "priority": 10,
+          "userSetupAllowed": false,
+          "authenticator": "auth-username-password-form"
+        },
+        {
+          "authenticatorFlow": true,
+          "requirement": "CONDITIONAL",
+          "priority": 20,
+          "userSetupAllowed": false,
+          "flowAlias": "crowdinvest privileged otp"
+        }
+      ]
+    },
+    {
+      "alias": "crowdinvest privileged otp",
+      "description": "TOTP для ролей issuer, verifier, admin",
+      "providerId": "basic-flow",
+      "topLevel": false,
+      "builtIn": false,
+      "authenticationExecutions": [
+        {
+          "authenticatorFlow": false,
+          "requirement": "REQUIRED",
+          "priority": 10,
+          "userSetupAllowed": false,
+          "authenticator": "conditional-user-role",
+          "authenticatorConfig": "otp-required-role"
+        },
+        {
+          "authenticatorFlow": false,
+          "requirement": "REQUIRED",
+          "priority": 20,
+          "userSetupAllowed": false,
+          "authenticator": "auth-otp-form"
+        }
+      ]
+    }
+  ]
+}
