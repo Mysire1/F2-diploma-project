@@ -1,9 +1,12 @@
 package chnu.edu.notification.config;
 
+import chnu.edu.notification.adapter.out.directory.KeycloakRecipientDirectory;
 import chnu.edu.notification.adapter.out.directory.TemplateRecipientDirectory;
 import chnu.edu.notification.adapter.out.mail.SmtpMailGateway;
 import chnu.edu.notification.application.NotificationService;
+import chnu.edu.notification.application.port.RecipientDirectory;
 import com.fasterxml.jackson.core.JsonProcessingException;
+import java.time.Clock;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -17,8 +20,16 @@ public class NotificationConfiguration {
 
     @Bean
     NotificationService notificationService(JavaMailSender sender, NotificationProperties properties) {
-        return new NotificationService(new TemplateRecipientDirectory(properties.recipientTemplate()),
+        return new NotificationService(recipientDirectory(properties.directory()),
                 new SmtpMailGateway(sender, properties.from()), properties.deduplicationCapacity());
+    }
+
+    static RecipientDirectory recipientDirectory(NotificationProperties.Directory directory) {
+        return switch (directory.type()) {
+            case TEMPLATE -> new TemplateRecipientDirectory(directory.recipientTemplate());
+            case KEYCLOAK -> new KeycloakRecipientDirectory(directory.adminRealmUrl(), directory.tokenUri(),
+                    directory.clientId(), directory.clientSecret(), Clock.systemUTC());
+        };
     }
 
     @Bean

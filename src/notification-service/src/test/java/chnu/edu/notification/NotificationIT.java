@@ -44,7 +44,8 @@ class NotificationIT {
         registry.add("spring.kafka.bootstrap-servers", KAFKA::getBootstrapServers);
         registry.add("spring.mail.host", MAILPIT::getHost);
         registry.add("spring.mail.port", () -> MAILPIT.getMappedPort(1025));
-        registry.add("notification.recipient-template", () -> "{userId}@users.test");
+        registry.add("notification.directory.type", () -> "TEMPLATE");
+        registry.add("notification.directory.recipient-template", () -> "{userId}@users.test");
     }
 
     private static void publish(String topic, UUID eventId, String type, Map<String, Object> payload)
