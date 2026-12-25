@@ -96,3 +96,19 @@ jobs:
           helm lint deploy/helm/crowdinvest
           helm lint deploy/helm/crowdinvest -f deploy/helm/crowdinvest/values-minikube.yaml
           helm template demo deploy/helm/crowdinvest > /dev/null
+
+  observability:
+    name: Observability config (promtool, otelcol)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Check and unit-test alert rules
+        run: |
+          docker run --rm -v "$PWD/deploy/observability:/rules:ro" --entrypoint promtool prom/prometheus:v3.17.0 check rules /rules/alerts.yml
+          docker run --rm -v "$PWD/deploy/observability:/rules:ro" --entrypoint promtool prom/prometheus:v3.17.0 test rules /rules/alerts.test.yml
+
+      - name: Validate the collector configuration
+        run: docker run --rm -v "$PWD/deploy/observability:/cfg:ro" otel/opentelemetry-collector-contrib:0.167.0 validate --config=/cfg/otel-collector.yaml
