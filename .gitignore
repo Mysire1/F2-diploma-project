@@ -46,3 +46,7 @@ HELP.md
 
 ### jqwik ###
 .jqwik-database
+
+### Load tests ###
+loadtest/seed.json
+loadtest/.venv/
