@@ -4,7 +4,10 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.databind.ObjectMapper;
 import java.time.Clock;
 import java.util.LinkedHashMap;
+import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CompletableFuture;
+import java.util.UUID;
 import java.util.Map;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
@@ -59,26 +62,37 @@ class OutboxRelay {
 
     private int publishBatch() {
         List<OutboxEntity> pending = outbox.lockUnpublished(BATCH);
+        List<CompletableFuture<?>> acknowledgements = new ArrayList<>();
         for (OutboxEntity event : pending) {
-            sendTraced(event);
-            event.publishedAt = clock.instant();
+            acknowledgements.add(sendTraced(event));
+        }
+        for (int i = 0; i < pending.size(); i++) {
+            await(acknowledgements.get(i), pending.get(i).id);
+            pending.get(i).publishedAt = clock.instant();
         }
         return pending.size();
     }
 
-    private void sendTraced(OutboxEntity event) {
+    private CompletableFuture<?> sendTraced(OutboxEntity event) {
         OutboxTracing outboxTracing = tracing.getIfAvailable();
         if (outboxTracing == null) {
-            send(event);
-            return;
+            return send(event);
         }
-        outboxTracing.inSpan(event.traceparent, "outbox " + event.eventType, () -> {
-            send(event);
-            return null;
-        });
+        return outboxTracing.inSpan(event.traceparent, "outbox " + event.eventType, () -> send(event));
     }
 
-    private void send(OutboxEntity event) {
+    private static void await(CompletableFuture<?> acknowledgement, UUID eventId) {
+        try {
+            acknowledgement.get(2, TimeUnit.SECONDS);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(e);
+        } catch (ExecutionException | TimeoutException e) {
+            throw new IllegalStateException("Kafka did not acknowledge outbox event " + eventId, e);
+        }
+    }
+
+    private CompletableFuture<?> send(OutboxEntity event) {
         Map<String, Object> envelope = new LinkedHashMap<>();
         envelope.put("eventId", event.id);
         envelope.put("occurredAt", event.createdAt);
@@ -88,15 +102,9 @@ class OutboxRelay {
         envelope.put("aggregateId", event.aggregateId);
         try {
             envelope.put("payload", objectMapper.readTree(event.payload));
-            kafka.send(topic, event.aggregateId.toString(), objectMapper.writeValueAsString(envelope))
-                    .get(2, TimeUnit.SECONDS);
+            return kafka.send(topic, event.aggregateId.toString(), objectMapper.writeValueAsString(envelope));
         } catch (JacksonException e) {
             throw new IllegalStateException("Corrupted outbox payload " + event.id, e);
-        } catch (InterruptedException e) {
-            Thread.currentThread().interrupt();
-            throw new IllegalStateException(e);
-        } catch (ExecutionException | TimeoutException e) {
-            throw new IllegalStateException("Kafka did not acknowledge outbox event " + event.id, e);
         }
     }
 }
