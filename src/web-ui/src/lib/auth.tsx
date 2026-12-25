@@ -5,10 +5,29 @@ import type { Role } from './types';
 
 const ROLES: Role[] = ['investor', 'issuer', 'verifier', 'admin'];
 
+interface RuntimeConfig {
+  oidcAuthority?: string;
+  oidcClientId?: string;
+}
+
+declare global {
+  interface Window {
+    __CROWDINVEST__?: RuntimeConfig;
+  }
+}
+
+export function oidcSettings(config: RuntimeConfig | undefined): { authority: string; clientId: string } {
+  return {
+    authority: config?.oidcAuthority ?? import.meta.env.VITE_OIDC_AUTHORITY ?? 'http://localhost:8180/realms/crowdinvest',
+    clientId: config?.oidcClientId ?? import.meta.env.VITE_OIDC_CLIENT_ID ?? 'web-ui',
+  };
+}
+
 export function createUserManager(): UserManager {
+  const settings = oidcSettings(window.__CROWDINVEST__);
   return new UserManager({
-    authority: import.meta.env.VITE_OIDC_AUTHORITY ?? 'http://localhost:8180/realms/crowdinvest',
-    client_id: import.meta.env.VITE_OIDC_CLIENT_ID ?? 'web-ui',
+    authority: settings.authority,
+    client_id: settings.clientId,
     redirect_uri: `${window.location.origin}/`,
     post_logout_redirect_uri: `${window.location.origin}/`,
     response_type: 'code',

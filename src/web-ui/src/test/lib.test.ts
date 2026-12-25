@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { ApiClient, ApiError, describeError } from '../lib/api';
-import { rolesOf } from '../lib/auth';
+import { oidcSettings, rolesOf } from '../lib/auth';
 import { applyMessage, EMPTY_MARKET, addPlacedOrder, isActive, websocketUrl } from '../lib/market';
 import { formatBp, formatMinor, parseMinor } from '../lib/money';
 import { pollUntil } from '../lib/polling';
@@ -187,5 +187,17 @@ describe('campaign form (SRS-FUN-01)', () => {
 
   it('reports malformed amounts', () => {
     expect(buildCampaignRequest({ ...form, target: '10 000' }).error).toBeDefined();
+  });
+});
+
+describe('runtime configuration (M6.4)', () => {
+  it('prefers the Keycloak address served in config.js', () => {
+    expect(oidcSettings({ oidcAuthority: 'https://auth.crowdinvest.local/realms/crowdinvest' }).authority).toBe(
+      'https://auth.crowdinvest.local/realms/crowdinvest',
+    );
+    expect(oidcSettings(undefined)).toEqual({
+      authority: 'http://localhost:8180/realms/crowdinvest',
+      clientId: 'web-ui',
+    });
   });
 });
