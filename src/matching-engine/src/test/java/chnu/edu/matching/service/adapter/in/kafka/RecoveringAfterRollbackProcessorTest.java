@@ -21,7 +21,6 @@ import java.util.UUID;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.clients.consumer.MockConsumer;
 import org.apache.kafka.clients.consumer.OffsetAndMetadata;
-import org.apache.kafka.clients.consumer.OffsetResetStrategy;
 import org.apache.kafka.common.TopicPartition;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -55,7 +54,7 @@ class RecoveringAfterRollbackProcessorTest {
         processor.process(0, 1, INSTRUMENT, rolledBack);
         int publishedBeforeRollback = published.size();
 
-        MockConsumer<Object, Object> consumer = new MockConsumer<>(OffsetResetStrategy.EARLIEST);
+        MockConsumer<Object, Object> consumer = new MockConsumer<>("earliest");
         consumer.assign(List.of(PARTITION));
         consumer.commitSync(Map.of(PARTITION, new OffsetAndMetadata(1)));
         ConsumerRecord<Object, Object> record = new ConsumerRecord<>(PARTITION.topic(), 0, 1, null, null);

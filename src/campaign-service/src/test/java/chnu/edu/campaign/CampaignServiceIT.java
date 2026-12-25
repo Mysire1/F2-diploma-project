@@ -9,8 +9,8 @@ import chnu.edu.campaign.domain.Campaign;
 import chnu.edu.campaign.domain.CampaignStatus;
 import chnu.edu.campaign.domain.DomainException;
 import com.atlassian.oai.validator.model.Request;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.sql.Connection;
 import java.sql.DriverManager;
@@ -40,7 +40,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.boot.resttestclient.TestRestTemplate;
+import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
@@ -51,6 +52,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
+@AutoConfigureTestRestTemplate
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class CampaignServiceIT {
 
@@ -114,13 +116,13 @@ class CampaignServiceIT {
 
         assertThat(created.getStatusCode().value()).isEqualTo(201);
         JsonNode investment = JSON.readTree(created.getBody());
-        assertThat(investment.path("status").asText()).isEqualTo("RESERVED");
+        assertThat(investment.path("status").asString()).isEqualTo("RESERVED");
         assertThat(investment.path("shares").asLong()).isEqualTo(5);
-        assertThat(created.getHeaders().getLocation()).hasToString("/api/v1/investments/" + investment.path("id").asText());
+        assertThat(created.getHeaders().getLocation()).hasToString("/api/v1/investments/" + investment.path("id").asString());
         assertThat(JSON.readTree(repeated.getBody()).path("id")).isEqualTo(investment.path("id"));
         assertThat(remaining(f.campaignId())).isEqualTo(10_000_000 - 250_000);
-        assertThat(redis.getExpire("reservation:" + investment.path("id").asText())).isBetween(800L, 900L);
-        awaitEvent("InvestmentReserved", investment.path("id").asText());
+        assertThat(redis.getExpire("reservation:" + investment.path("id").asString())).isBetween(800L, 900L);
+        awaitEvent("InvestmentReserved", investment.path("id").asString());
     }
 
     @Test
@@ -168,15 +170,15 @@ class CampaignServiceIT {
         Fixture f = fundraising(500_000);
         UUID investor = UUID.randomUUID();
         UUID first = UUID.fromString(JSON.readTree(invest(f.campaignId(), investor, "saga-key-00000001", 250_000)
-                .getBody()).path("id").asText());
+                .getBody()).path("id").asString());
         UUID second = UUID.fromString(JSON.readTree(invest(f.campaignId(), investor, "saga-key-00000002", 250_000)
-                .getBody()).path("id").asText());
+                .getBody()).path("id").asString());
         UUID failedEvent = UUID.randomUUID();
 
         sagaEvent(UUID.randomUUID(), "InvestmentPaymentPending", first, "https://psp.local/pay/1");
         awaitTrue(() -> "PAYMENT_PENDING".equals(status(first)));
         assertThat(JSON.readTree(get("/api/v1/investments/" + first, investor, "investor").getBody())
-                .path("paymentUrl").asText()).isEqualTo("https://psp.local/pay/1");
+                .path("paymentUrl").asString()).isEqualTo("https://psp.local/pay/1");
 
         sagaEvent(failedEvent, "InvestmentFailed", second, null);
         sagaEvent(failedEvent, "InvestmentFailed", second, null);
@@ -186,7 +188,7 @@ class CampaignServiceIT {
         assertThat(redis.hasKey("reservation:" + second)).isFalse();
 
         UUID third = UUID.fromString(JSON.readTree(invest(f.campaignId(), investor, "saga-key-00000003", 250_000)
-                .getBody()).path("id").asText());
+                .getBody()).path("id").asString());
         sagaEvent(UUID.randomUUID(), "InvestmentConfirmed", first, null);
         sagaEvent(UUID.randomUUID(), "InvestmentConfirmed", third, null);
         awaitTrue(() -> "ESCROW".equals(campaignStatus(f.campaignId())));
@@ -203,17 +205,17 @@ class CampaignServiceIT {
         List<String> ids = new ArrayList<>();
         for (int i = 1; i <= 3; i++) {
             ids.add(JSON.readTree(invest(f.campaignId(), investor, "page-key-0000000" + i, 100_000).getBody())
-                    .path("id").asText());
+                    .path("id").asString());
         }
 
         JsonNode page1 = JSON.readTree(get("/api/v1/investments?limit=2", investor, "investor").getBody());
         assertThat(page1.path("items")).hasSize(2);
-        assertThat(page1.path("items").get(0).path("id").asText()).isEqualTo(ids.get(2));
-        String cursor = page1.path("nextCursor").asText();
+        assertThat(page1.path("items").get(0).path("id").asString()).isEqualTo(ids.get(2));
+        String cursor = page1.path("nextCursor").asString();
         JsonNode page2 = JSON.readTree(get("/api/v1/investments?limit=2&cursor=" + cursor, investor, "investor")
                 .getBody());
         assertThat(page2.path("items")).hasSize(1);
-        assertThat(page2.path("items").get(0).path("id").asText()).isEqualTo(ids.get(0));
+        assertThat(page2.path("items").get(0).path("id").asString()).isEqualTo(ids.get(0));
         assertThat(page2.has("nextCursor")).isFalse();
         assertThat(JSON.readTree(get("/api/v1/investments?status=FAILED", investor, "investor").getBody())
                 .path("items")).isEmpty();
@@ -238,7 +240,7 @@ class CampaignServiceIT {
         assertThat(decide(path, f.verifier(), "{\"decision\":\"REJECTED\"}").getStatusCode().value()).isEqualTo(400);
         ResponseEntity<String> approved = decide(path, f.verifier(), "{\"decision\":\"APPROVED\"}");
         assertThat(approved.getStatusCode().value()).isEqualTo(200);
-        assertThat(JSON.readTree(approved.getBody()).path("status").asText()).isEqualTo("APPROVED");
+        assertThat(JSON.readTree(approved.getBody()).path("status").asString()).isEqualTo("APPROVED");
         assertThat(decide(path, f.verifier(), "{\"decision\":\"APPROVED\"}").getStatusCode().value()).isEqualTo(200);
         assertThat(decide(path, f.verifier(), "{\"decision\":\"REJECTED\",\"comment\":\"ні\"}").getStatusCode()
                 .value()).isEqualTo(409);
@@ -339,7 +341,8 @@ class CampaignServiceIT {
             headers.setContentType(MediaType.APPLICATION_JSON);
         }
         ResponseEntity<String> response = rest.exchange(path, method, new HttpEntity<>(body, headers), String.class);
-        Map<String, List<String>> responseHeaders = new HashMap<>(response.getHeaders());
+        Map<String, List<String>> responseHeaders = new HashMap<>();
+        response.getHeaders().forEach(responseHeaders::put);
         String contractPath = path.contains("?") ? path.substring(0, path.indexOf('?')) : path;
         OpenApiContract.assertResponseMatches(Request.Method.valueOf(method.name()), contractPath,
                 response.getStatusCode().value(), response.getHeaders().getContentType() == null ? null
@@ -392,7 +395,7 @@ class CampaignServiceIT {
             while (System.nanoTime() < deadline) {
                 for (var record : consumer.poll(Duration.ofMillis(200))) {
                     JsonNode event = JSON.readTree(record.value());
-                    if (type.equals(event.path("eventType").asText()) && record.value().contains(payloadId)) {
+                    if (type.equals(event.path("eventType").asString()) && record.value().contains(payloadId)) {
                         return;
                     }
                 }

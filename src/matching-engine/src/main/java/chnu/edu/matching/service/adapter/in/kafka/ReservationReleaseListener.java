@@ -1,8 +1,8 @@
 package chnu.edu.matching.service.adapter.in.kafka;
 
 import chnu.edu.matching.service.application.port.LedgerReservations;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.util.UUID;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
@@ -24,8 +24,8 @@ public class ReservationReleaseListener {
             topics = "${matching.topics.events}", concurrency = "1", autoStartup = "${matching.release.enabled:true}")
     public void onEvent(ConsumerRecord<String, String> record) throws IOException {
         JsonNode event = objectMapper.readTree(record.value());
-        if ("OrderCancelled".equals(event.path("eventType").asText())) {
-            ledger.release(UUID.fromString(event.path("payload").path("orderId").asText()));
+        if ("OrderCancelled".equals(event.path("eventType").asString())) {
+            ledger.release(UUID.fromString(event.path("payload").path("orderId").asString()));
         }
     }
 }

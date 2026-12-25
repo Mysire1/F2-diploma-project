@@ -1,6 +1,6 @@
 package chnu.edu.system;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -20,7 +20,7 @@ import java.util.Map;
 import java.util.UUID;
 import org.testcontainers.DockerClientFactory;
 import org.testcontainers.containers.GenericContainer;
-import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.kafka.KafkaContainer;
 
 final class Platform {
@@ -34,9 +34,9 @@ final class Platform {
 
     final KafkaContainer kafka = new KafkaContainer("apache/kafka:4.4.0");
     final GenericContainer<?> redis = new GenericContainer<>("redis:7.4.12-alpine").withExposedPorts(6379);
-    final PostgreSQLContainer<?> ledgerDb = database("ledger");
-    final PostgreSQLContainer<?> campaignDb = database("campaign");
-    final PostgreSQLContainer<?> matchingDb = database("matching");
+    final PostgreSQLContainer ledgerDb = database("ledger");
+    final PostgreSQLContainer campaignDb = database("campaign");
+    final PostgreSQLContainer matchingDb = database("matching");
     final ServiceProcess psp;
     final ServiceProcess ledger;
     final ServiceProcess campaign;
@@ -146,8 +146,6 @@ final class Platform {
             signature.initSign(keys.getPrivate());
             signature.update(signingInput.getBytes(StandardCharsets.US_ASCII));
             return signingInput + "." + base64(signature.sign());
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
         } catch (GeneralSecurityException e) {
             throw new IllegalStateException(e);
         }
@@ -161,8 +159,8 @@ final class Platform {
         DockerClientFactory.instance().client().unpauseContainerCmd(container.getContainerId()).exec();
     }
 
-    private static PostgreSQLContainer<?> database(String name) {
-        return new PostgreSQLContainer<>("postgres:16.16-alpine")
+    private static PostgreSQLContainer database(String name) {
+        return new PostgreSQLContainer("postgres:16.16-alpine")
                 .withDatabaseName(name).withUsername(name).withPassword("system-test-owner-only");
     }
 

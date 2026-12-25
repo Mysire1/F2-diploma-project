@@ -3,8 +3,8 @@ package chnu.edu.scoring;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.atlassian.oai.validator.model.Request;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.time.Duration;
 import java.util.HashMap;
@@ -23,7 +23,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.boot.resttestclient.TestRestTemplate;
+import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -33,6 +34,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
+@AutoConfigureTestRestTemplate
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class ScoringServiceIT {
 
@@ -66,7 +68,8 @@ class ScoringServiceIT {
             headers.setContentType(MediaType.APPLICATION_JSON);
         }
         ResponseEntity<String> response = rest.exchange(path, method, new HttpEntity<>(body, headers), String.class);
-        Map<String, List<String>> responseHeaders = new HashMap<>(response.getHeaders());
+        Map<String, List<String>> responseHeaders = new HashMap<>();
+        response.getHeaders().forEach(responseHeaders::put);
         OpenApiContract.assertResponseMatches(Request.Method.valueOf(method.name()), path,
                 response.getStatusCode().value(), response.getHeaders().getContentType() == null ? null
                         : response.getHeaders().getContentType().toString(), response.getBody(), responseHeaders);
@@ -112,7 +115,7 @@ class ScoringServiceIT {
         assertThat(first.getStatusCode().value()).isEqualTo(200);
         JsonNode body = JSON.readTree(first.getBody());
         assertThat(body.path("factors")).hasSize(5);
-        assertThat(body.path("factors").get(4).path("name").asText()).isEqualTo("war");
+        assertThat(body.path("factors").get(4).path("name").asString()).isEqualTo("war");
         assertThat(body.path("factors").get(4).path("weightBp").asInt()).isEqualTo(3_500);
         assertThat(body.path("simulation").path("scenarios").asInt()).isEqualTo(10_000);
         assertThat(body.path("stale").asBoolean()).isFalse();
@@ -185,11 +188,11 @@ class ScoringServiceIT {
         await(() -> "ESCROW".equals(status(closed)) && "FUNDRAISING".equals(status(listed)));
         JsonNode offers = JSON.readTree(call(HttpMethod.GET, "/internal/v1/assessments", "service", null).getBody());
 
-        List<String> ids = offers.path("items").findValuesAsText("campaignId");
+        List<String> ids = offers.path("items").findValuesAsString("campaignId");
         assertThat(ids).contains(listed.toString()).doesNotContain(closed.toString());
         JsonNode offer = offers.path("items").get(ids.indexOf(listed.toString()));
         assertThat(offer.path("sharePriceMinor").asLong()).isEqualTo(50_000);
-        assertThat(offer.path("title").asText()).isEqualTo("Пшениця 2027");
+        assertThat(offer.path("title").asString()).isEqualTo("Пшениця 2027");
     }
 
     private String status(UUID campaignId) {

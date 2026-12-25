@@ -18,7 +18,7 @@ public class ProblemStatusFilter implements WebFilter, Ordered {
     static final String RETRY_AFTER_SECONDS = "1";
 
     private static final Map<HttpStatus, String[]> PROBLEMS = Map.of(
-            HttpStatus.PAYLOAD_TOO_LARGE, new String[] {"payload-too-large", "Тіло запиту перевищує 16 КіБ"},
+            HttpStatus.CONTENT_TOO_LARGE, new String[] {"payload-too-large", "Тіло запиту перевищує 16 КіБ"},
             HttpStatus.TOO_MANY_REQUESTS, new String[] {"too-many-requests", "Перевищено ліміт частоти запитів"});
 
     private final ProblemWriter problems;

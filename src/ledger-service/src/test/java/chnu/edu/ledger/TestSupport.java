@@ -22,7 +22,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.test.context.DynamicPropertyRegistry;
-import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.kafka.KafkaContainer;
 
 final class TestSupport {
@@ -33,7 +33,7 @@ final class TestSupport {
     static final String APP_PASSWORD = "test-app-only";
 
     static final KafkaContainer KAFKA = new KafkaContainer("apache/kafka:4.4.0");
-    static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16.16-alpine")
+    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.16-alpine")
             .withDatabaseName("ledger").withUsername("ledger").withPassword("test-owner-only");
     static final KeyPair KEYS = rsaKeys();
     static final String WEBHOOK_SECRET = "test-webhook-secret";

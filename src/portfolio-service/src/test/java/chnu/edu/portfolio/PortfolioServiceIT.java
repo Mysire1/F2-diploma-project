@@ -10,8 +10,8 @@ import static com.github.tomakehurst.wiremock.client.WireMock.urlEqualTo;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.atlassian.oai.validator.model.Request;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import java.io.IOException;
 import java.util.HashMap;
@@ -23,7 +23,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.boot.resttestclient.TestRestTemplate;
+import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -32,6 +33,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
+@AutoConfigureTestRestTemplate
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class PortfolioServiceIT {
 
@@ -79,7 +81,8 @@ class PortfolioServiceIT {
             headers.setContentType(MediaType.APPLICATION_JSON);
         }
         ResponseEntity<String> response = rest.exchange(path, method, new HttpEntity<>(body, headers), String.class);
-        Map<String, List<String>> responseHeaders = new HashMap<>(response.getHeaders());
+        Map<String, List<String>> responseHeaders = new HashMap<>();
+        response.getHeaders().forEach(responseHeaders::put);
         OpenApiContract.assertResponseMatches(Request.Method.valueOf(method.name()), path,
                 response.getStatusCode().value(), response.getHeaders().getContentType() == null ? null
                         : response.getHeaders().getContentType().toString(), response.getBody(), responseHeaders);
@@ -107,8 +110,8 @@ class PortfolioServiceIT {
 
         assertThat(questionnaire.path("questions")).hasSize(5);
         assertThat(missing.getStatusCode().value()).isEqualTo(404);
-        assertThat(JSON.readTree(saved.getBody()).path("profile").asText()).isEqualTo("MODERATE");
-        assertThat(stored.path("profile").asText()).isEqualTo("AGGRESSIVE");
+        assertThat(JSON.readTree(saved.getBody()).path("profile").asString()).isEqualTo("MODERATE");
+        assertThat(stored.path("profile").asString()).isEqualTo("AGGRESSIVE");
         assertThat(stored.path("score").asInt()).isEqualTo(13);
     }
 
@@ -126,10 +129,10 @@ class PortfolioServiceIT {
         JsonNode balanced = JSON.readTree(call(HttpMethod.POST, "/api/v1/portfolio-proposals", moderate,
                 "investor", "{\"amountMinor\": 1000000}").getBody());
 
-        assertThat(safe.path("profile").asText()).isEqualTo("CONSERVATIVE");
+        assertThat(safe.path("profile").asString()).isEqualTo("CONSERVATIVE");
         assertThat(safe.path("allocations")).hasSize(1);
         assertThat(safe.path("allocations").get(0).path("amountMinor").asLong()).isEqualTo(1_000_000);
-        assertThat(balanced.path("allocations").findValuesAsText("ratingClass")).containsExactly("A", "B");
+        assertThat(balanced.path("allocations").findValuesAsString("ratingClass")).containsExactly("A", "B");
         assertThat(balanced.path("allocatedMinor").asLong()).isEqualTo(1_000_000);
         TestSupport.SCORING.verify(getRequestedFor(urlEqualTo("/internal/v1/assessments"))
                 .withHeader("Authorization", equalTo("Bearer service-token")));

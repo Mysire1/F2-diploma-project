@@ -1,8 +1,8 @@
 package chnu.edu.ledger.adapter.in.kafka;
 
 import chnu.edu.ledger.application.SettlementService;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.util.Set;
 import java.util.UUID;
@@ -28,7 +28,7 @@ public class MatchingEventListener {
     public void onEvent(ConsumerRecord<String, String> record) throws IOException {
         JsonNode event = objectMapper.readTree(record.value());
         JsonNode payload = event.path("payload");
-        switch (event.path("eventType").asText()) {
+        switch (event.path("eventType").asString()) {
             case "TradeExecuted" -> settlement.settle(new SettlementService.TradeExecuted(
                     uuid(payload, "tradeId"), uuid(payload, "instrumentId"), uuid(payload, "buyOrderId"),
                     uuid(payload, "sellOrderId"), payload.path("priceMinor").asLong(),
@@ -37,7 +37,7 @@ public class MatchingEventListener {
             case "OrderCancelled" -> settlement.releaseOnEngineEvent(uuid(event, "eventId"),
                     uuid(payload, "orderId"));
             case "OrderRejected" -> {
-                if (RELEASING_REJECTIONS.contains(payload.path("reason").asText())) {
+                if (RELEASING_REJECTIONS.contains(payload.path("reason").asString())) {
                     settlement.releaseOnEngineEvent(uuid(event, "eventId"), uuid(payload, "orderId"));
                 }
             }
@@ -47,6 +47,6 @@ public class MatchingEventListener {
     }
 
     private static UUID uuid(JsonNode node, String field) {
-        return UUID.fromString(node.path(field).asText());
+        return UUID.fromString(node.path(field).asString());
     }
 }

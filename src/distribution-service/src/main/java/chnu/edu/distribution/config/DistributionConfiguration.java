@@ -11,7 +11,7 @@ import chnu.edu.distribution.application.port.EventPublisher;
 import chnu.edu.distribution.application.port.HolderRegister;
 import chnu.edu.distribution.application.port.PayoutGateway;
 import chnu.edu.distribution.application.port.TransactionRunner;
-import com.fasterxml.jackson.core.JsonProcessingException;
+import tools.jackson.core.JacksonException;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerConfig;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
@@ -106,7 +106,7 @@ public class DistributionConfiguration {
         ExponentialBackOff backOff = new ExponentialBackOff(500, 2.0);
         backOff.setMaxInterval(10_000);
         DefaultErrorHandler handler = new DefaultErrorHandler(backOff);
-        handler.addNotRetryableExceptions(JsonProcessingException.class, IllegalArgumentException.class);
+        handler.addNotRetryableExceptions(JacksonException.class, IllegalArgumentException.class);
         return handler;
     }
 }

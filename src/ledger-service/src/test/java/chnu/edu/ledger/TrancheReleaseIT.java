@@ -3,8 +3,8 @@ package chnu.edu.ledger;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.atlassian.oai.validator.model.Request;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.time.Duration;
 import java.time.Instant;
@@ -24,7 +24,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.boot.resttestclient.TestRestTemplate;
+import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -34,6 +35,7 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.transaction.support.TransactionTemplate;
 
+@AutoConfigureTestRestTemplate
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class TrancheReleaseIT {
 
@@ -118,7 +120,7 @@ class TrancheReleaseIT {
         JsonNode past = register(instrument, before, "service");
 
         Map<String, Long> holders = new HashMap<>();
-        now.path("holders").forEach(h -> holders.put(h.path("holderId").asText(), h.path("shares").asLong()));
+        now.path("holders").forEach(h -> holders.put(h.path("holderId").asString(), h.path("shares").asLong()));
         assertThat(holders).containsEntry(alice.toString(), 10L).containsEntry(bob.toString(), 5L).hasSize(2);
         assertThat(past.path("holders")).isEmpty();
         HttpHeaders headers = new HttpHeaders();

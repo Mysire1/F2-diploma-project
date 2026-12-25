@@ -5,8 +5,8 @@ import chnu.edu.matching.service.adapter.kafka.CommandMessage;
 import chnu.edu.matching.service.application.order.DependencyUnavailableException;
 import chnu.edu.matching.service.application.port.CommandJournal;
 import chnu.edu.matching.service.config.MatchingProperties;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import jakarta.annotation.PreDestroy;
 import java.time.Duration;
 import java.util.HashMap;
@@ -19,7 +19,7 @@ import org.apache.kafka.clients.producer.KafkaProducer;
 import org.apache.kafka.clients.producer.ProducerConfig;
 import org.apache.kafka.clients.producer.ProducerRecord;
 import org.apache.kafka.common.serialization.StringSerializer;
-import org.springframework.boot.autoconfigure.kafka.KafkaProperties;
+import org.springframework.boot.kafka.autoconfigure.KafkaProperties;
 import org.springframework.stereotype.Component;
 
 @Component
@@ -50,7 +50,7 @@ public class KafkaCommandJournal implements CommandJournal {
         String value;
         try {
             value = objectMapper.writeValueAsString(CommandMessage.of(command));
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalStateException("Cannot serialize command", e);
         }
         try {

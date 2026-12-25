@@ -14,7 +14,7 @@ import chnu.edu.ledger.application.port.ProcessedMessages;
 import chnu.edu.ledger.application.port.SagaRepository;
 import chnu.edu.ledger.application.port.TrancheRepository;
 import chnu.edu.ledger.application.port.TransactionRunner;
-import com.fasterxml.jackson.core.JsonProcessingException;
+import tools.jackson.core.JacksonException;
 import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerConfig;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
@@ -109,7 +109,7 @@ public class LedgerConfiguration {
         ExponentialBackOff backOff = new ExponentialBackOff(500, 2.0);
         backOff.setMaxInterval(10_000);
         DefaultErrorHandler handler = new DefaultErrorHandler(backOff);
-        handler.addNotRetryableExceptions(JsonProcessingException.class, IllegalArgumentException.class,
+        handler.addNotRetryableExceptions(JacksonException.class, IllegalArgumentException.class,
                 SettlementRejectedException.class);
         return handler;
     }

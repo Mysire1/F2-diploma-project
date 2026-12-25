@@ -5,10 +5,10 @@ import chnu.edu.ledger.application.port.SagaRepository;
 import chnu.edu.ledger.domain.saga.InvestmentSaga;
 import chnu.edu.ledger.domain.saga.SagaStatus;
 import chnu.edu.ledger.domain.saga.SagaStep;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
@@ -105,7 +105,7 @@ class JdbcSagaRepository implements SagaRepository {
         }
         try {
             return objectMapper.writeValueAsString(payload);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalStateException(e);
         }
     }
@@ -114,20 +114,20 @@ class JdbcSagaRepository implements SagaRepository {
         JsonNode payload;
         try {
             payload = objectMapper.readTree(rs.getString("payload"));
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new SQLException("Corrupted saga payload", e);
         }
         InvestmentSaga saga = InvestmentSaga.restore(rs.getObject("id", UUID.class),
-                rs.getObject("business_key", UUID.class), UUID.fromString(payload.path("campaignId").asText()),
+                rs.getObject("business_key", UUID.class), UUID.fromString(payload.path("campaignId").asString()),
                 payload.path("amountMinor").asLong(), rs.getTimestamp("deadline_at").toInstant(),
                 SagaStatus.valueOf(rs.getString("status")), SagaStep.valueOf(rs.getString("current_step")),
                 rs.getInt("attempts"));
-        return new SagaRecord(saga, UUID.fromString(payload.path("investorId").asText()),
+        return new SagaRecord(saga, UUID.fromString(payload.path("investorId").asString()),
                 payload.path("shares").asLong(), text(payload, "paymentId"), text(payload, "paymentUrl"),
-                payload.hasNonNull("nextAttemptAt") ? Instant.parse(payload.path("nextAttemptAt").asText()) : null);
+                payload.hasNonNull("nextAttemptAt") ? Instant.parse(payload.path("nextAttemptAt").asString()) : null);
     }
 
     private static String text(JsonNode node, String field) {
-        return node.hasNonNull(field) ? node.path(field).asText() : null;
+        return node.hasNonNull(field) ? node.path(field).asString() : null;
     }
 }

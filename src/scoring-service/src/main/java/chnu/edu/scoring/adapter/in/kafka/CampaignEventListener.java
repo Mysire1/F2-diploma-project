@@ -1,8 +1,8 @@
 package chnu.edu.scoring.adapter.in.kafka;
 
 import chnu.edu.scoring.application.ScoringService;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.util.UUID;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
@@ -24,13 +24,13 @@ public class CampaignEventListener {
             topics = "${scoring.topics.campaign-events}")
     public void onEvent(ConsumerRecord<String, String> record) throws IOException {
         JsonNode event = objectMapper.readTree(record.value());
-        if (!"CampaignStatusChanged".equals(event.path("eventType").asText()) || !event.hasNonNull("eventId")) {
+        if (!"CampaignStatusChanged".equals(event.path("eventType").asString()) || !event.hasNonNull("eventId")) {
             return;
         }
         JsonNode payload = event.path("payload");
-        scoring.onCampaignStatusChanged(UUID.fromString(event.path("eventId").asText()),
-                UUID.fromString(payload.path("campaignId").asText()), payload.path("to").asText(),
-                payload.hasNonNull("title") ? payload.path("title").asText() : null,
+        scoring.onCampaignStatusChanged(UUID.fromString(event.path("eventId").asString()),
+                UUID.fromString(payload.path("campaignId").asString()), payload.path("to").asString(),
+                payload.hasNonNull("title") ? payload.path("title").asString() : null,
                 payload.hasNonNull("sharePriceMinor") ? payload.path("sharePriceMinor").asLong() : null);
     }
 }

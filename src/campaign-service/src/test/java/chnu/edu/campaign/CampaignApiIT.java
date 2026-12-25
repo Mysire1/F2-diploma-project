@@ -3,8 +3,8 @@ package chnu.edu.campaign;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.atlassian.oai.validator.model.Request;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -16,7 +16,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.boot.resttestclient.TestRestTemplate;
+import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -26,6 +27,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
+@AutoConfigureTestRestTemplate
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class CampaignApiIT {
 
@@ -66,13 +68,13 @@ class CampaignApiIT {
                 forwardCampaign("Пшениця озима", verifier, 3000, 7000));
         assertThat(created.getStatusCode().value()).isEqualTo(201);
         JsonNode campaign = JSON.readTree(created.getBody());
-        String id = campaign.path("id").asText();
+        String id = campaign.path("id").asString();
         assertThat(created.getHeaders().getLocation()).hasToString("/api/v1/campaigns/" + id);
-        assertThat(campaign.path("status").asText()).isEqualTo("DRAFT");
+        assertThat(campaign.path("status").asString()).isEqualTo("DRAFT");
         assertThat(campaign.path("terms").path("discountBp").asInt()).isEqualTo(1500);
         assertThat(campaign.path("stages")).hasSize(2);
         assertThat(campaign.path("stages").get(1).path("seq").asInt()).isEqualTo(2);
-        assertThat(campaign.path("stages").get(1).path("status").asText()).isEqualTo("PENDING");
+        assertThat(campaign.path("stages").get(1).path("status").asString()).isEqualTo("PENDING");
 
         assertThat(call(HttpMethod.GET, "/api/v1/campaigns/" + id, UUID.randomUUID(), "investor", null)
                 .getStatusCode().value()).isEqualTo(404);
@@ -84,7 +86,7 @@ class CampaignApiIT {
         ResponseEntity<String> opened = call(HttpMethod.POST, "/api/v1/campaigns/" + id + "/transitions", admin,
                 "admin", "{\"targetStatus\": \"FUNDRAISING\", \"reason\": \"модерацію пройдено\"}");
         assertThat(opened.getStatusCode().value()).isEqualTo(200);
-        assertThat(JSON.readTree(opened.getBody()).path("to").asText()).isEqualTo("FUNDRAISING");
+        assertThat(JSON.readTree(opened.getBody()).path("to").asString()).isEqualTo("FUNDRAISING");
         assertThat(ids(call(HttpMethod.GET, "/api/v1/campaigns?status=FUNDRAISING", UUID.randomUUID(), "investor",
                 null))).contains(id);
         assertThat(call(HttpMethod.POST, "/api/v1/campaigns/" + id + "/transitions", admin, "admin",
@@ -111,8 +113,8 @@ class CampaignApiIT {
         UUID admin = UUID.randomUUID();
         JsonNode campaign = JSON.readTree(call(HttpMethod.POST, "/api/v1/campaigns", issuer, "issuer",
                 forwardCampaign("Теплиця", verifier, 5000, 5000)).getBody());
-        String id = campaign.path("id").asText();
-        String stage = campaign.path("stages").get(0).path("id").asText();
+        String id = campaign.path("id").asString();
+        String stage = campaign.path("stages").get(0).path("id").asString();
         String submission = "/api/v1/campaigns/" + id + "/stages/" + stage + "/submission";
 
         assertThat(call(HttpMethod.PUT, submission, issuer, "issuer", null).getStatusCode().value()).isEqualTo(409);
@@ -125,7 +127,7 @@ class CampaignApiIT {
                 .isEqualTo(404);
         ResponseEntity<String> submitted = call(HttpMethod.PUT, submission, issuer, "issuer", null);
         assertThat(submitted.getStatusCode().value()).isEqualTo(200);
-        assertThat(JSON.readTree(submitted.getBody()).path("status").asText()).isEqualTo("SUBMITTED");
+        assertThat(JSON.readTree(submitted.getBody()).path("status").asString()).isEqualTo("SUBMITTED");
         assertThat(call(HttpMethod.PUT, submission, issuer, "issuer", null).getStatusCode().value()).isEqualTo(200);
         assertThat(jdbc.queryForObject("SELECT submitted_at IS NOT NULL FROM work_stages WHERE id = ?::uuid",
                 Boolean.class, stage)).isTrue();
@@ -134,7 +136,7 @@ class CampaignApiIT {
                 "verifier", "{\"decision\": \"APPROVED\"}").getStatusCode().value()).isEqualTo(200);
         assertThat(call(HttpMethod.PUT, submission, issuer, "issuer", null).getStatusCode().value()).isEqualTo(409);
         assertThat(JSON.readTree(call(HttpMethod.GET, "/api/v1/campaigns/" + id, verifier, "verifier", null)
-                .getBody()).path("status").asText()).isEqualTo("STAGES_IN_PROGRESS");
+                .getBody()).path("status").asString()).isEqualTo("STAGES_IN_PROGRESS");
     }
 
     @Test
@@ -173,16 +175,16 @@ class CampaignApiIT {
         JsonNode first = JSON.readTree(call(HttpMethod.GET, "/api/v1/campaigns?status=DRAFT&limit=2", issuer,
                 "issuer", null).getBody());
         JsonNode second = JSON.readTree(call(HttpMethod.GET, "/api/v1/campaigns?status=DRAFT&limit=2&cursor="
-                + first.path("nextCursor").asText(), issuer, "issuer", null).getBody());
+                + first.path("nextCursor").asString(), issuer, "issuer", null).getBody());
 
         assertThat(first.path("items")).hasSize(2);
-        assertThat(first.path("items").get(0).path("title").asText()).isEqualTo("Сторінка 2");
-        assertThat(second.path("items").get(0).path("title").asText()).isEqualTo("Сторінка 0");
+        assertThat(first.path("items").get(0).path("title").asString()).isEqualTo("Сторінка 2");
+        assertThat(second.path("items").get(0).path("title").asString()).isEqualTo("Сторінка 0");
     }
 
     private List<String> ids(ResponseEntity<String> response) throws IOException {
         assertThat(response.getStatusCode().value()).isEqualTo(200);
-        return JSON.readTree(response.getBody()).path("items").findValuesAsText("id");
+        return JSON.readTree(response.getBody()).path("items").findValuesAsString("id");
     }
 
     private static void assertProblem(ResponseEntity<String> response, int status, String slug) {
@@ -197,7 +199,8 @@ class CampaignApiIT {
             headers.setContentType(MediaType.APPLICATION_JSON);
         }
         ResponseEntity<String> response = rest.exchange(path, method, new HttpEntity<>(body, headers), String.class);
-        Map<String, List<String>> responseHeaders = new HashMap<>(response.getHeaders());
+        Map<String, List<String>> responseHeaders = new HashMap<>();
+        response.getHeaders().forEach(responseHeaders::put);
         String contractPath = path.contains("?") ? path.substring(0, path.indexOf('?')) : path;
         OpenApiContract.assertResponseMatches(Request.Method.valueOf(method.name()), contractPath,
                 response.getStatusCode().value(), response.getHeaders().getContentType() == null ? null

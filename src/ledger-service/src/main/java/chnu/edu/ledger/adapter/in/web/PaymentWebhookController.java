@@ -3,9 +3,9 @@ package chnu.edu.ledger.adapter.in.web;
 import chnu.edu.common.problem.ProblemDetails;
 import chnu.edu.ledger.application.InvestmentSagaOrchestrator;
 import chnu.edu.ledger.domain.saga.PaymentStatus;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletRequest;
-import java.io.IOException;
 import java.util.List;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -39,7 +39,7 @@ public class PaymentWebhookController {
                              @RequestHeader("X-Timestamp") long timestamp, @RequestBody byte[] body,
                              HttpServletRequest request) {
         if (body.length > MAX_BODY_BYTES) {
-            return problem(request, HttpStatus.PAYLOAD_TOO_LARGE, "payload-too-large", "Тіло запиту завелике");
+            return problem(request, HttpStatus.CONTENT_TOO_LARGE, "payload-too-large", "Тіло запиту завелике");
         }
         if (!verifier.verify(signature, timestamp, body)) {
             return problem(request, HttpStatus.UNAUTHORIZED, "invalid-signature",
@@ -48,7 +48,7 @@ public class PaymentWebhookController {
         PaymentWebhookEvent event;
         try {
             event = objectMapper.readValue(body, PaymentWebhookEvent.class);
-        } catch (IOException e) {
+        } catch (JacksonException e) {
             event = null;
         }
         if (event == null || !event.complete()) {

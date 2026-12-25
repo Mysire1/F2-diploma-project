@@ -68,7 +68,7 @@ public class ApiExceptionHandler {
             case FORBIDDEN -> entity(request, HttpStatus.FORBIDDEN, e.slug(), "Операція заборонена", null);
             case NOT_FOUND -> entity(request, HttpStatus.NOT_FOUND, e.slug(), "Ресурс не знайдено", null);
             case CONFLICT -> entity(request, HttpStatus.CONFLICT, e.slug(), "Конфлікт стану", null);
-            case UNPROCESSABLE -> entity(request, HttpStatus.UNPROCESSABLE_ENTITY, e.slug(),
+            case UNPROCESSABLE -> entity(request, HttpStatus.UNPROCESSABLE_CONTENT, e.slug(),
                     "Порушення бізнес-правила", e.getMessage());
             case INVALID -> bad(request, List.of(new FieldError(e.slug(), e.getMessage())));
         };

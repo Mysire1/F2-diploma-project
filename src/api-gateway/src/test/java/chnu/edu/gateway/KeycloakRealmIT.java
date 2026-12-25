@@ -5,8 +5,8 @@ import static com.github.tomakehurst.wiremock.client.WireMock.any;
 import static com.github.tomakehurst.wiremock.client.WireMock.anyUrl;
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.net.URI;
 import java.net.URLEncoder;
@@ -178,12 +178,12 @@ class KeycloakRealmIT {
     @DisplayName("SRS-NFR-SEC-01: an investor signs in with Authorization Code + PKCE and gets a 5-minute RS256 token")
     void investorSignsInWithPkce() throws Exception {
         JsonNode tokens = loginTokens("investor");
-        String accessToken = tokens.path("access_token").asText();
+        String accessToken = tokens.path("access_token").asString();
         JsonNode claims = claims(accessToken, 1);
 
-        assertThat(claims(accessToken, 0).path("alg").asText()).isEqualTo("RS256");
+        assertThat(claims(accessToken, 0).path("alg").asString()).isEqualTo("RS256");
         assertThat(claims.path("exp").asLong() - claims.path("iat").asLong()).isEqualTo(300);
-        assertThat(claims.path("sub").asText()).isEqualTo(INVESTOR_ID);
+        assertThat(claims.path("sub").asString()).isEqualTo(INVESTOR_ID);
         assertThat(roles(claims)).containsExactly("investor");
         assertThat(strings(claims.path("aud"))).contains("api-gateway", "campaign-service",
                 "matching-engine", "scoring-service", "portfolio-service", "distribution-service");
@@ -197,12 +197,12 @@ class KeycloakRealmIT {
     @Test
     @DisplayName("SRS-NFR-SEC-01: a reused refresh token is rejected and revokes the whole session")
     void rotatesRefreshTokens() throws Exception {
-        String first = loginTokens("investor").path("refresh_token").asText();
+        String first = loginTokens("investor").path("refresh_token").asString();
         Map<String, String> refresh = Map.of("grant_type", "refresh_token", "client_id", "web-ui", "refresh_token", first);
 
         HttpResponse<String> rotated = postForm(endpoint("token"), refresh, null);
         assertThat(rotated.statusCode()).isEqualTo(200);
-        String second = JSON.readTree(rotated.body()).path("refresh_token").asText();
+        String second = JSON.readTree(rotated.body()).path("refresh_token").asString();
         assertThat(second).isNotEqualTo(first);
 
         assertThat(postForm(endpoint("token"), refresh, null).statusCode()).isEqualTo(400);
@@ -248,12 +248,12 @@ class KeycloakRealmIT {
         HttpResponse<String> response = postForm(endpoint("token"), Map.of("grant_type", "client_credentials",
                 "client_id", "matching-engine", "client_secret", SERVICE_SECRET), null);
         JsonNode tokens = JSON.readTree(response.body());
-        JsonNode claims = claims(tokens.path("access_token").asText(), 1);
+        JsonNode claims = claims(tokens.path("access_token").asString(), 1);
 
         assertThat(response.statusCode()).isEqualTo(200);
         assertThat(tokens.has("refresh_token")).isFalse();
         assertThat(claims.path("exp").asLong() - claims.path("iat").asLong()).isEqualTo(300);
-        assertThat(claims.path("aud").asText()).isEqualTo("ledger-service");
+        assertThat(claims.path("aud").asString()).isEqualTo("ledger-service");
         assertThat(roles(claims)).containsExactly("service");
     }
 
@@ -262,7 +262,7 @@ class KeycloakRealmIT {
     void notificationServiceReadsUsersOnly() throws Exception {
         HttpResponse<String> response = postForm(endpoint("token"), Map.of("grant_type", "client_credentials",
                 "client_id", "notification-service", "client_secret", "notification-secret-for-tests"), null);
-        String token = JSON.readTree(response.body()).path("access_token").asText();
+        String token = JSON.readTree(response.body()).path("access_token").asString();
         String user = issuer().replace("/realms/", "/admin/realms/") + "/users/" + INVESTOR_ID;
 
         HttpResponse<String> read = HTTP.send(HttpRequest.newBuilder(URI.create(user))
@@ -271,7 +271,7 @@ class KeycloakRealmIT {
                 .header("Authorization", "Bearer " + token).DELETE().build(), HttpResponse.BodyHandlers.ofString());
 
         assertThat(read.statusCode()).isEqualTo(200);
-        assertThat(JSON.readTree(read.body()).path("email").asText()).isEqualTo("investor@crowdinvest.local");
+        assertThat(JSON.readTree(read.body()).path("email").asString()).isEqualTo("investor@crowdinvest.local");
         assertThat(delete.statusCode()).isEqualTo(403);
     }
 
@@ -285,11 +285,11 @@ class KeycloakRealmIT {
                 "-r", "crowdinvest").getStdout();
 
         JsonNode credentials = JSON.readTree(output);
-        JsonNode data = JSON.readTree(credentials.get(0).path("credentialData").asText());
+        JsonNode data = JSON.readTree(credentials.get(0).path("credentialData").asString());
 
-        assertThat(data.path("algorithm").asText()).isEqualTo("argon2");
+        assertThat(data.path("algorithm").asString()).isEqualTo("argon2");
         assertThat(data.path("hashIterations").asInt()).isEqualTo(5);
-        assertThat(data.path("additionalParameters").path("type").get(0).asText()).isEqualTo("id");
-        assertThat(data.path("additionalParameters").path("memory").get(0).asText()).isEqualTo("7168");
+        assertThat(data.path("additionalParameters").path("type").get(0).asString()).isEqualTo("id");
+        assertThat(data.path("additionalParameters").path("memory").get(0).asString()).isEqualTo("7168");
     }
 }

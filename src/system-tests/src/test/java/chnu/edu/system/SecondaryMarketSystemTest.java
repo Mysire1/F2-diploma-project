@@ -2,8 +2,8 @@ package chnu.edu.system;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -18,7 +18,7 @@ import java.util.UUID;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.postgresql.PostgreSQLContainer;
 
 class SecondaryMarketSystemTest {
 
@@ -83,7 +83,7 @@ class SecondaryMarketSystemTest {
         HttpResponse<String> buy = order(market, market.buyer(), "BUY", 52_000, 10);
 
         assertThat(buy.statusCode()).isEqualTo(422);
-        assertThat(JSON.readTree(buy.body()).path("type").asText()).endsWith("/insufficient-funds");
+        assertThat(JSON.readTree(buy.body()).path("type").asString()).endsWith("/insufficient-funds");
         assertThat(money(market.buyer())).isEqualTo(100_000);
         assertThat(queryLong("SELECT COUNT(*) FROM reservations r JOIN accounts a ON a.id = r.account_id"
                 + " WHERE a.owner_id = '" + market.buyer() + "'")).isZero();
@@ -99,7 +99,7 @@ class SecondaryMarketSystemTest {
         HttpResponse<String> cancelled = cancel(market, market.buyer(), buyOrder);
 
         assertThat(cancelled.statusCode()).isEqualTo(200);
-        assertThat(JSON.readTree(cancelled.body()).path("status").asText()).isEqualTo("CANCELLED");
+        assertThat(JSON.readTree(cancelled.body()).path("status").asString()).isEqualTo("CANCELLED");
         await("remainder released", () -> "RELEASED".equals(reservation(buyOrder)));
         assertThat(money(market.buyer())).isEqualTo(520_000 - 200_000);
         assertThat(shares(market.buyer(), market.instrument())).isEqualTo(4);
@@ -186,7 +186,7 @@ class SecondaryMarketSystemTest {
 
     private static UUID orderId(HttpResponse<String> response) throws Exception {
         JsonNode order = JSON.readTree(response.body());
-        return UUID.fromString(order.path("orderId").asText(order.path("id").asText()));
+        return UUID.fromString(order.path("orderId").asString(order.path("id").asString()));
     }
 
     private static String reservation(UUID orderId) throws SQLException {
@@ -256,7 +256,7 @@ class SecondaryMarketSystemTest {
     }
 
     private static Connection connect() throws SQLException {
-        PostgreSQLContainer<?> db = PLATFORM.ledgerDb;
+        PostgreSQLContainer db = PLATFORM.ledgerDb;
         return DriverManager.getConnection(db.getJdbcUrl(), db.getUsername(), db.getPassword());
     }
 

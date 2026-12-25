@@ -2,8 +2,8 @@ package chnu.edu.system;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -26,7 +26,7 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
-import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.postgresql.PostgreSQLContainer;
 
 class InvestmentSagaSystemTest {
 
@@ -75,10 +75,10 @@ class InvestmentSagaSystemTest {
 
         HttpResponse<String> created = invest(campaignId, investor, "happy-" + UUID.randomUUID(), AMOUNT);
         assertThat(created.statusCode()).isEqualTo(201);
-        UUID investmentId = UUID.fromString(JSON.readTree(created.body()).path("id").asText());
+        UUID investmentId = UUID.fromString(JSON.readTree(created.body()).path("id").asString());
 
         JsonNode pending = awaitStatus(investmentId, investor, "PAYMENT_PENDING", SETTLE);
-        assertThat(pay(pending.path("paymentUrl").asText(), "confirm")).isEqualTo(200);
+        assertThat(pay(pending.path("paymentUrl").asString(), "confirm")).isEqualTo(200);
         JsonNode confirmed = awaitStatus(investmentId, investor, "CONFIRMED", SETTLE);
 
         assertThat(confirmed.path("shares").asLong()).isEqualTo(AMOUNT / SHARE_PRICE);
@@ -98,9 +98,9 @@ class InvestmentSagaSystemTest {
         HttpResponse<String> tooMuch = invest(campaignId, investor, "af01b-" + UUID.randomUUID(), 1_050_000);
 
         assertThat(notMultiple.statusCode()).isEqualTo(422);
-        assertThat(JSON.readTree(notMultiple.body()).path("type").asText()).endsWith("/amount-not-multiple");
+        assertThat(JSON.readTree(notMultiple.body()).path("type").asString()).endsWith("/amount-not-multiple");
         assertThat(tooMuch.statusCode()).isEqualTo(422);
-        assertThat(JSON.readTree(tooMuch.body()).path("type").asText()).endsWith("/insufficient-remaining");
+        assertThat(JSON.readTree(tooMuch.body()).path("type").asString()).endsWith("/insufficient-remaining");
         assertThat(queryLong(PLATFORM.campaignDb,
                 "SELECT COUNT(*) FROM investments WHERE campaign_id = '" + campaignId + "'")).isZero();
     }
@@ -127,7 +127,7 @@ class InvestmentSagaSystemTest {
         UUID investor = UUID.randomUUID();
 
         HttpResponse<String> created = invest(campaignId, investor, "ef01a-" + UUID.randomUUID(), AMOUNT);
-        UUID investmentId = UUID.fromString(JSON.readTree(created.body()).path("id").asText());
+        UUID investmentId = UUID.fromString(JSON.readTree(created.body()).path("id").asString());
 
         awaitStatus(investmentId, investor, "FAILED", SETTLE);
         assertThat(queryLong(PLATFORM.ledgerDb, "SELECT attempts FROM saga_instances WHERE business_key = '"
@@ -164,7 +164,7 @@ class InvestmentSagaSystemTest {
         await("saga refunded", () -> "REFUNDED".equals(sagaStatus(investmentId)), SETTLE);
         assertThat(providerStatus(investmentId)).isEqualTo("REFUNDED");
         assertThat(escrowBalance(campaignId)).isZero();
-        assertThat(investment(investmentId, investor).path("status").asText()).isEqualTo("FAILED");
+        assertThat(investment(investmentId, investor).path("status").asString()).isEqualTo("FAILED");
     }
 
     @Test
@@ -188,7 +188,7 @@ class InvestmentSagaSystemTest {
         assertThat(remaining(campaignId)).isEqualTo(1_000_000);
         HttpResponse<String> retried = invest(campaignId, investor, key, AMOUNT);
         assertThat(retried.statusCode()).isEqualTo(201);
-        UUID investmentId = UUID.fromString(JSON.readTree(retried.body()).path("id").asText());
+        UUID investmentId = UUID.fromString(JSON.readTree(retried.body()).path("id").asString());
         awaitStatus(investmentId, investor, "PAYMENT_PENDING", SETTLE);
     }
 
@@ -295,7 +295,7 @@ class InvestmentSagaSystemTest {
     private UUID investAndAwaitPending(UUID campaignId, UUID investor) throws Exception {
         HttpResponse<String> created = invest(campaignId, investor, "inv-" + UUID.randomUUID(), AMOUNT);
         assertThat(created.statusCode()).isEqualTo(201);
-        UUID investmentId = UUID.fromString(JSON.readTree(created.body()).path("id").asText());
+        UUID investmentId = UUID.fromString(JSON.readTree(created.body()).path("id").asString());
         awaitStatus(investmentId, investor, "PAYMENT_PENDING", SETTLE);
         return investmentId;
     }
@@ -323,7 +323,7 @@ class InvestmentSagaSystemTest {
     }
 
     private String paymentUrl(UUID investmentId, UUID investor) throws Exception {
-        return investment(investmentId, investor).path("paymentUrl").asText();
+        return investment(investmentId, investor).path("paymentUrl").asString();
     }
 
     private JsonNode awaitStatus(UUID investmentId, UUID investor, String status, Duration timeout)
@@ -336,7 +336,7 @@ class InvestmentSagaSystemTest {
             } catch (IOException e) {
                 current = JSON.createObjectNode();
             }
-            if (status.equals(current.path("status").asText())) {
+            if (status.equals(current.path("status").asString())) {
                 return current;
             }
             Thread.sleep(200);
@@ -353,7 +353,7 @@ class InvestmentSagaSystemTest {
     private String providerStatus(UUID investmentId) throws Exception {
         HttpRequest request = HttpRequest.newBuilder(URI.create(PLATFORM.psp.url() + "/payments/" + investmentId))
                 .header("X-Api-Key", Platform.PSP_API_KEY).timeout(Duration.ofSeconds(5)).build();
-        return JSON.readTree(HTTP.send(request, HttpResponse.BodyHandlers.ofString()).body()).path("status").asText();
+        return JSON.readTree(HTTP.send(request, HttpResponse.BodyHandlers.ofString()).body()).path("status").asString();
     }
 
     private void faults(boolean createFailure, boolean dropWebhooks, boolean ignoreCancel) throws Exception {
@@ -395,7 +395,7 @@ class InvestmentSagaSystemTest {
         }
     }
 
-    private static Connection connect(PostgreSQLContainer<?> db) throws SQLException {
+    private static Connection connect(PostgreSQLContainer db) throws SQLException {
         return DriverManager.getConnection(db.getJdbcUrl(), db.getUsername(), db.getPassword());
     }
 
@@ -408,12 +408,12 @@ class InvestmentSagaSystemTest {
         }
     }
 
-    private static long queryLong(PostgreSQLContainer<?> db, String sql) throws SQLException {
+    private static long queryLong(PostgreSQLContainer db, String sql) throws SQLException {
         String value = queryString(db, sql);
         return value == null ? 0 : Long.parseLong(value);
     }
 
-    private static String queryString(PostgreSQLContainer<?> db, String sql) throws SQLException {
+    private static String queryString(PostgreSQLContainer db, String sql) throws SQLException {
         try (Connection connection = connect(db);
              ResultSet rs = connection.createStatement().executeQuery(sql)) {
             return rs.next() ? rs.getString(1) : null;

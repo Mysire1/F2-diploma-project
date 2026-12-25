@@ -88,7 +88,7 @@ public class ApiExceptionHandler {
 
     @ExceptionHandler(InsufficientFundsException.class)
     ResponseEntity<ProblemDetails> insufficientFunds(InsufficientFundsException e, HttpServletRequest request) {
-        return problems.entity(request, HttpStatus.UNPROCESSABLE_ENTITY, "insufficient-funds",
+        return problems.entity(request, HttpStatus.UNPROCESSABLE_CONTENT, "insufficient-funds",
                 "Недостатньо коштів або часток для заявки", null, List.of(), HttpHeaders.EMPTY);
     }
 

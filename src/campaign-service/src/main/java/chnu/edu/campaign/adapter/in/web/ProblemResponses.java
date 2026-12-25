@@ -1,7 +1,7 @@
 package chnu.edu.campaign.adapter.in.web;
 
 import chnu.edu.common.problem.ProblemDetails;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import java.io.IOException;

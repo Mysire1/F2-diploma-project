@@ -56,7 +56,8 @@ class GatewayIT {
     }
 
     @BeforeEach
-    void setUp() {
+    void setUp() throws IOException, InterruptedException {
+        TestSupport.REDIS.execInContainer("redis-cli", "FLUSHALL");
         client = WebTestClient.bindToServer().baseUrl("http://localhost:" + port)
                 .responseTimeout(Duration.ofSeconds(30)).build();
         TestSupport.BACKEND.resetAll();
@@ -193,7 +194,7 @@ class GatewayIT {
                 .headers(h -> h.setBearerAuth(TestSupport.token(UUID.randomUUID().toString())))
                 .contentType(MediaType.APPLICATION_JSON).bodyValue(body)
                 .exchange()
-                .expectStatus().isEqualTo(HttpStatus.PAYLOAD_TOO_LARGE)
+                .expectStatus().isEqualTo(HttpStatus.CONTENT_TOO_LARGE)
                 .expectHeader().contentType(PROBLEM_JSON)
                 .expectHeader().doesNotExist("errorMessage")
                 .expectBody().jsonPath("$.status").isEqualTo(413);

@@ -11,8 +11,8 @@ import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.atlassian.oai.validator.model.Request;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.time.Duration;
 import java.time.LocalDate;
@@ -33,7 +33,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.boot.resttestclient.TestRestTemplate;
+import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -43,6 +44,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
+@AutoConfigureTestRestTemplate
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class DistributionServiceIT {
 
@@ -113,7 +115,8 @@ class DistributionServiceIT {
             headers.setContentType(MediaType.APPLICATION_JSON);
         }
         ResponseEntity<String> response = rest.exchange(path, method, new HttpEntity<>(body, headers), String.class);
-        Map<String, List<String>> responseHeaders = new HashMap<>(response.getHeaders());
+        Map<String, List<String>> responseHeaders = new HashMap<>();
+        response.getHeaders().forEach(responseHeaders::put);
         OpenApiContract.assertResponseMatches(Request.Method.valueOf(method.name()), path,
                 response.getStatusCode().value(), response.getHeaders().getContentType() == null ? null
                         : response.getHeaders().getContentType().toString(), response.getBody(), responseHeaders);
@@ -132,7 +135,7 @@ class DistributionServiceIT {
         do {
             current = JSON.readTree(call(HttpMethod.GET, "/api/v1/distributions/" + distributionId, user, "issuer",
                     null, null).getBody());
-            if (status.equals(current.path("status").asText())) {
+            if (status.equals(current.path("status").asString())) {
                 return current;
             }
             Thread.sleep(100);
@@ -155,8 +158,8 @@ class DistributionServiceIT {
                 10_000, LocalDate.now().minusDays(1));
 
         assertThat(created.getStatusCode().value()).isEqualTo(202);
-        UUID id = UUID.fromString(JSON.readTree(created.getBody()).path("id").asText());
-        assertThat(JSON.readTree(repeated.getBody()).path("id").asText()).isEqualTo(id.toString());
+        UUID id = UUID.fromString(JSON.readTree(created.getBody()).path("id").asString());
+        assertThat(JSON.readTree(repeated.getBody()).path("id").asString()).isEqualTo(id.toString());
         JsonNode done = awaitStatus(id, campaign.issuer(), "COMPLETED");
         assertThat(done.path("paidMinor").asLong()).isEqualTo(10_000);
         assertThat(done.path("holders").asInt()).isEqualTo(3);
@@ -181,7 +184,7 @@ class DistributionServiceIT {
         TestSupport.STUBS.stubFor(post(urlEqualTo("/payouts")).willReturn(aResponse().withStatus(503)));
 
         UUID id = UUID.fromString(JSON.readTree(distribute(campaign, campaign.issuer(), "issuer",
-                "distribution-key-0002", 1_000, LocalDate.now()).getBody()).path("id").asText());
+                "distribution-key-0002", 1_000, LocalDate.now()).getBody()).path("id").asString());
         awaitStatus(id, campaign.issuer(), "PAYING");
         Thread.sleep(600);
         stubs();
@@ -210,7 +213,7 @@ class DistributionServiceIT {
         assertThat(distribute(campaign, campaign.issuer(), "investor", "distribution-key-0006", 1_000,
                 LocalDate.now()).getStatusCode().value()).isEqualTo(403);
         UUID empty = UUID.fromString(JSON.readTree(distribute(campaign, UUID.randomUUID(), "admin",
-                "distribution-key-0007", 1_000, LocalDate.now()).getBody()).path("id").asText());
+                "distribution-key-0007", 1_000, LocalDate.now()).getBody()).path("id").asString());
         assertThat(awaitStatus(empty, campaign.issuer(), "FAILED").path("paidMinor").asLong()).isZero();
         assertThat(call(HttpMethod.GET, "/api/v1/distributions/" + empty, UUID.randomUUID(), "issuer", null, null)
                 .getStatusCode().value()).isEqualTo(404);

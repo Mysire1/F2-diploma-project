@@ -1,8 +1,8 @@
 package chnu.edu.campaign.adapter.in.kafka;
 
 import chnu.edu.campaign.application.SagaEventHandler;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.util.Set;
 import java.util.UUID;
@@ -28,14 +28,14 @@ public class SagaEventListener {
             topics = "${campaign.topics.saga-events}")
     public void onEvent(ConsumerRecord<String, String> record) throws IOException {
         JsonNode event = objectMapper.readTree(record.value());
-        String type = event.path("eventType").asText();
+        String type = event.path("eventType").asString();
         if (!SAGA_EVENTS.contains(type) || !event.hasNonNull("eventId")
                 || !event.path("payload").hasNonNull("investmentId")) {
             return;
         }
         JsonNode payload = event.path("payload");
-        handler.handle(UUID.fromString(event.path("eventId").asText()), type,
-                UUID.fromString(payload.path("investmentId").asText()),
-                payload.hasNonNull("paymentUrl") ? payload.path("paymentUrl").asText() : null);
+        handler.handle(UUID.fromString(event.path("eventId").asString()), type,
+                UUID.fromString(payload.path("investmentId").asString()),
+                payload.hasNonNull("paymentUrl") ? payload.path("paymentUrl").asString() : null);
     }
 }

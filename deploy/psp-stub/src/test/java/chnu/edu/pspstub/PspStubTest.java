@@ -2,8 +2,8 @@ package chnu.edu.pspstub;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.sun.net.httpserver.HttpServer;
 import java.io.IOException;
 import java.net.InetSocketAddress;
@@ -20,7 +20,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.boot.resttestclient.TestRestTemplate;
+import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -28,6 +29,7 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
+@AutoConfigureTestRestTemplate
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class PspStubTest {
 
@@ -80,8 +82,8 @@ class PspStubTest {
         assertThat(second.getStatusCode().value()).isEqualTo(200);
         JsonNode payment = JSON.readTree(first.getBody());
         assertThat(JSON.readTree(second.getBody()).path("paymentId")).isEqualTo(payment.path("paymentId"));
-        assertThat(payment.path("status").asText()).isEqualTo("PENDING");
-        assertThat(payment.path("paymentUrl").asText()).endsWith("/pay/" + payment.path("paymentId").asText());
+        assertThat(payment.path("status").asString()).isEqualTo("PENDING");
+        assertThat(payment.path("paymentUrl").asString()).endsWith("/pay/" + payment.path("paymentId").asString());
         assertThat(create(orderRef, 300_000, API_KEY).getStatusCode().value()).isEqualTo(409);
         assertThat(create(UUID.randomUUID(), 250_000, "wrong").getStatusCode().value()).isEqualTo(401);
     }
@@ -91,7 +93,7 @@ class PspStubTest {
     void confirmSendsSignedWebhook() throws Exception {
         UUID orderRef = UUID.randomUUID();
         JsonNode payment = JSON.readTree(create(orderRef, 250_000, API_KEY).getBody());
-        String paymentId = payment.path("paymentId").asText();
+        String paymentId = payment.path("paymentId").asString();
 
         assertThat(rest.getForEntity("/pay/" + paymentId, String.class).getBody()).contains("Оплатити");
         assertThat(rest.postForEntity("/pay/" + paymentId + "/confirm", null, String.class).getStatusCode().value())
@@ -101,8 +103,8 @@ class PspStubTest {
         assertThat(delivery.signature()).isEqualTo(
                 WebhookSigner.sign(SECRET, Long.parseLong(delivery.timestamp()), delivery.body()));
         JsonNode event = JSON.readTree(delivery.body());
-        assertThat(event.path("investmentId").asText()).isEqualTo(orderRef.toString());
-        assertThat(event.path("status").asText()).isEqualTo("SUCCEEDED");
+        assertThat(event.path("investmentId").asString()).isEqualTo(orderRef.toString());
+        assertThat(event.path("status").asString()).isEqualTo("SUCCEEDED");
         assertThat(event.path("amountMinor").asLong()).isEqualTo(250_000);
         assertThat(status(orderRef)).isEqualTo("SUCCEEDED");
         assertThat(rest.postForEntity("/pay/" + paymentId + "/decline", null, String.class).getStatusCode().value())
@@ -114,14 +116,14 @@ class PspStubTest {
     void webhookIsRetried() throws Exception {
         FAILURES_BEFORE_SUCCESS.set(2);
         UUID orderRef = UUID.randomUUID();
-        String paymentId = JSON.readTree(create(orderRef, 100_000, API_KEY).getBody()).path("paymentId").asText();
+        String paymentId = JSON.readTree(create(orderRef, 100_000, API_KEY).getBody()).path("paymentId").asString();
 
         rest.postForEntity("/pay/" + paymentId + "/decline", null, String.class);
 
         List<Delivery> deliveries = awaitDeliveries(3);
-        assertThat(deliveries).extracting(d -> JSON.readTree(d.body()).path("eventId").asText()).containsOnly(
-                JSON.readTree(deliveries.get(0).body()).path("eventId").asText());
-        assertThat(JSON.readTree(deliveries.get(2).body()).path("status").asText()).isEqualTo("FAILED");
+        assertThat(deliveries).extracting(d -> JSON.readTree(d.body()).path("eventId").asString()).containsOnly(
+                JSON.readTree(deliveries.get(0).body()).path("eventId").asString());
+        assertThat(JSON.readTree(deliveries.get(2).body()).path("status").asString()).isEqualTo("FAILED");
     }
 
     @Test
@@ -132,7 +134,7 @@ class PspStubTest {
 
         faults.set(new PspProperties.FaultSettings(Duration.ZERO, false, true, false));
         UUID lost = UUID.randomUUID();
-        String lostPayment = JSON.readTree(create(lost, 100_000, API_KEY).getBody()).path("paymentId").asText();
+        String lostPayment = JSON.readTree(create(lost, 100_000, API_KEY).getBody()).path("paymentId").asString();
         rest.postForEntity("/pay/" + lostPayment + "/confirm", null, String.class);
         Thread.sleep(300);
         assertThat(DELIVERIES).isEmpty();
@@ -174,7 +176,7 @@ class PspStubTest {
         headers.set("X-Api-Key", API_KEY);
         ResponseEntity<String> response = rest.exchange("/payments/" + orderRef, HttpMethod.GET,
                 new HttpEntity<>(headers), String.class);
-        return JSON.readTree(response.getBody()).path("status").asText();
+        return JSON.readTree(response.getBody()).path("status").asString();
     }
 
     private static List<Delivery> awaitDeliveries(int count) throws InterruptedException {
@@ -229,7 +231,7 @@ class PspStubTest {
         assertThat(JSON.readTree(again.getBody()).path("payoutId")).isEqualTo(JSON.readTree(first.getBody())
                 .path("payoutId"));
         assertThat(mismatch.getStatusCode().value()).isEqualTo(409);
-        assertThat(JSON.readTree(stored.getBody()).path("status").asText()).isEqualTo("PAID");
+        assertThat(JSON.readTree(stored.getBody()).path("status").asString()).isEqualTo("PAID");
         faults.set(new PspProperties.FaultSettings(Duration.ZERO, true, false, false));
         assertThat(rest.exchange("/payouts", HttpMethod.POST, new HttpEntity<>(Map.of("payoutRef", "x",
                 "beneficiaryId", beneficiary, "amountMinor", 1), headers), String.class).getStatusCode().value())

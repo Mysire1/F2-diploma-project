@@ -3,8 +3,8 @@ package chnu.edu.notification.adapter.in.kafka;
 import chnu.edu.notification.application.NotificationService;
 import chnu.edu.notification.domain.Notification;
 import chnu.edu.notification.domain.NotificationTemplates;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.util.List;
 import java.util.UUID;
@@ -30,9 +30,9 @@ public class DomainEventListener {
         if (!event.hasNonNull("eventId")) {
             return;
         }
-        UUID eventId = UUID.fromString(event.path("eventId").asText());
+        UUID eventId = UUID.fromString(event.path("eventId").asString());
         JsonNode p = event.path("payload");
-        List<Notification> messages = switch (event.path("eventType").asText()) {
+        List<Notification> messages = switch (event.path("eventType").asString()) {
             case "TrancheReleased" -> List.of(NotificationTemplates.trancheReleased(eventId, uuid(p, "issuerUserId"),
                     uuid(p, "campaignId"), p.path("amountMinor").asLong()));
             case "TradeSettled" -> NotificationTemplates.tradeSettled(eventId, uuid(p, "buyerId"), uuid(p, "sellerId"),
@@ -45,6 +45,6 @@ public class DomainEventListener {
     }
 
     private static UUID uuid(JsonNode node, String field) {
-        return UUID.fromString(node.path(field).asText());
+        return UUID.fromString(node.path(field).asString());
     }
 }

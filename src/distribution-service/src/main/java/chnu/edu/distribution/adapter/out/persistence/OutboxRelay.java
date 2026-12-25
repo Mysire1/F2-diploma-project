@@ -1,7 +1,7 @@
 package chnu.edu.distribution.adapter.out.persistence;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import java.sql.Timestamp;
 import java.time.Clock;
 import java.util.LinkedHashMap;
@@ -89,7 +89,7 @@ class OutboxRelay {
             envelope.put("payload", objectMapper.readTree(event.payload()));
             String key = objectMapper.readTree(event.payload()).path("campaignId").asText(event.aggregateId().toString());
             kafka.send(topic, key, objectMapper.writeValueAsString(envelope)).get(2, TimeUnit.SECONDS);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalStateException("Corrupted outbox payload " + event.id(), e);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();

@@ -5,9 +5,9 @@ import chnu.edu.scoring.domain.Assessment;
 import chnu.edu.scoring.domain.Rating;
 import chnu.edu.scoring.domain.ReturnSimulation;
 import chnu.edu.scoring.domain.ScoringInput;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
@@ -66,7 +66,7 @@ class JdbcScoringRepository implements ScoringRepository {
         String factors;
         try {
             factors = objectMapper.writeValueAsString(assessment.rating().factorScores());
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalStateException(e);
         }
         ReturnSimulation.Result simulation = assessment.simulation();
@@ -125,7 +125,7 @@ class JdbcScoringRepository implements ScoringRepository {
         try {
             factors = objectMapper.readValue(rs.getString("factor_scores"), new TypeReference<>() {
             });
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new SQLException("Corrupted factor scores", e);
         }
         Rating rating = new Rating(rs.getInt("score"), Rating.Grade.valueOf(rs.getString("rating_class")), factors);

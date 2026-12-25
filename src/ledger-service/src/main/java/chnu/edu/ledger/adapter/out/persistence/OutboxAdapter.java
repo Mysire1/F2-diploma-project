@@ -2,8 +2,8 @@ package chnu.edu.ledger.adapter.out.persistence;
 
 import chnu.edu.common.id.UuidV7Generator;
 import chnu.edu.ledger.application.port.EventPublisher;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import java.time.Clock;
 import java.util.Map;
 import java.util.UUID;
@@ -33,7 +33,7 @@ class OutboxAdapter implements EventPublisher {
         row.eventType = eventType;
         try {
             row.payload = objectMapper.writeValueAsString(payload);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalStateException("Cannot serialize event " + eventType, e);
         }
         row.createdAt = clock.instant();

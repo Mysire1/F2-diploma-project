@@ -1,8 +1,8 @@
 package chnu.edu.distribution.adapter.in.kafka;
 
 import chnu.edu.distribution.application.DistributionService;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.util.UUID;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
@@ -25,12 +25,12 @@ public class CampaignEventListener {
     public void onEvent(ConsumerRecord<String, String> record) throws IOException {
         JsonNode event = objectMapper.readTree(record.value());
         JsonNode payload = event.path("payload");
-        if (!"CampaignStatusChanged".equals(event.path("eventType").asText()) || !event.hasNonNull("eventId")
+        if (!"CampaignStatusChanged".equals(event.path("eventType").asString()) || !event.hasNonNull("eventId")
                 || !payload.hasNonNull("issuerUserId")) {
             return;
         }
-        distributions.onCampaignStatusChanged(UUID.fromString(event.path("eventId").asText()),
-                UUID.fromString(payload.path("campaignId").asText()),
-                UUID.fromString(payload.path("issuerUserId").asText()), payload.path("to").asText());
+        distributions.onCampaignStatusChanged(UUID.fromString(event.path("eventId").asString()),
+                UUID.fromString(payload.path("campaignId").asString()),
+                UUID.fromString(payload.path("issuerUserId").asString()), payload.path("to").asString());
     }
 }

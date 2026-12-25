@@ -5,7 +5,7 @@ import chnu.edu.notification.adapter.out.directory.TemplateRecipientDirectory;
 import chnu.edu.notification.adapter.out.mail.SmtpMailGateway;
 import chnu.edu.notification.application.NotificationService;
 import chnu.edu.notification.application.port.RecipientDirectory;
-import com.fasterxml.jackson.core.JsonProcessingException;
+import tools.jackson.core.JacksonException;
 import java.time.Clock;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
@@ -38,7 +38,7 @@ public class NotificationConfiguration {
         backOff.setMaxInterval(10_000);
         backOff.setMaxElapsedTime(50_000);
         DefaultErrorHandler handler = new DefaultErrorHandler(backOff);
-        handler.addNotRetryableExceptions(JsonProcessingException.class, IllegalArgumentException.class);
+        handler.addNotRetryableExceptions(JacksonException.class, IllegalArgumentException.class);
         return handler;
     }
 }

@@ -6,10 +6,9 @@ import chnu.edu.matching.command.EngineCommand;
 import chnu.edu.matching.command.PlaceOrder;
 import chnu.edu.matching.service.adapter.kafka.CommandMessage;
 import chnu.edu.matching.service.application.CommandProcessor;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.SerializationFeature;
-import com.fasterxml.jackson.databind.json.JsonMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -41,8 +40,7 @@ import org.springframework.context.ConfigurableApplicationContext;
 
 final class JournalHarness implements AutoCloseable {
 
-    static final ObjectMapper JSON = JsonMapper.builder().findAndAddModules()
-            .disable(SerializationFeature.WRITE_DATES_AS_TIMESTAMPS).build();
+    static final ObjectMapper JSON = JsonMapper.builder().build();
 
     private final String commandsTopic;
     private final String groupId;
@@ -251,7 +249,7 @@ final class JournalHarness implements AutoCloseable {
     private static String json(Object value) {
         try {
             return JSON.writeValueAsString(value);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalStateException(e);
         }
     }

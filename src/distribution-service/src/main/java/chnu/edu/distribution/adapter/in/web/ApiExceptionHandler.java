@@ -69,7 +69,7 @@ public class ApiExceptionHandler {
 
     @ExceptionHandler(InvalidRecordDateException.class)
     ResponseEntity<ProblemDetails> unprocessable(InvalidRecordDateException e, HttpServletRequest request) {
-        return entity(request, HttpStatus.UNPROCESSABLE_ENTITY, "invalid-record-date",
+        return entity(request, HttpStatus.UNPROCESSABLE_CONTENT, "invalid-record-date",
                 "Дата фіксації реєстру не може бути в майбутньому", List.of());
     }
 

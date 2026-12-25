@@ -9,8 +9,8 @@ import chnu.edu.matching.event.TradeExecuted;
 import chnu.edu.matching.service.application.CommandOutcome;
 import chnu.edu.matching.service.application.CommandProcessor;
 import chnu.edu.matching.service.application.port.ProcessedCommandListener;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import jakarta.annotation.PreDestroy;
 import java.io.IOException;
 import java.time.Duration;
@@ -131,7 +131,7 @@ public class ExecutionsWebSocketHandler extends TextWebSocketHandler implements 
         }
         try {
             session.sendMessage(new TextMessage(objectMapper.writeValueAsString(message)));
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalStateException("Cannot serialize WebSocket message", e);
         } catch (IOException | IllegalStateException e) {
             log.debug("WebSocket send failed: {}", e.getClass().getSimpleName());

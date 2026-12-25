@@ -5,8 +5,8 @@ import chnu.edu.common.id.UuidV7Generator;
 import chnu.edu.matching.event.EngineEvent;
 import chnu.edu.matching.service.application.port.EventPublisher;
 import chnu.edu.matching.service.config.MatchingProperties;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import java.time.Clock;
 import java.util.List;
 import org.springframework.kafka.core.KafkaTemplate;
@@ -41,7 +41,7 @@ public class KafkaEventPublisher implements EventPublisher {
     private String toJson(EventEnvelope envelope) {
         try {
             return objectMapper.writeValueAsString(envelope);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalStateException("Cannot serialize event " + envelope.eventType(), e);
         }
     }

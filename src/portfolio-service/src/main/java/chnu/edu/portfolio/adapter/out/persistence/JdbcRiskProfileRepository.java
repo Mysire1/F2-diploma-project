@@ -2,9 +2,9 @@ package chnu.edu.portfolio.adapter.out.persistence;
 
 import chnu.edu.portfolio.application.port.RiskProfileRepository;
 import chnu.edu.portfolio.domain.RiskProfileType;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.core.type.TypeReference;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.core.type.TypeReference;
+import tools.jackson.databind.ObjectMapper;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
@@ -30,7 +30,7 @@ class JdbcRiskProfileRepository implements RiskProfileRepository {
         String answers;
         try {
             answers = objectMapper.writeValueAsString(profile.answers());
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalStateException(e);
         }
         jdbc.update("""
@@ -55,7 +55,7 @@ class JdbcRiskProfileRepository implements RiskProfileRepository {
         try {
             answers = objectMapper.readValue(rs.getString("answers"), new TypeReference<>() {
             });
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new SQLException("Corrupted answers", e);
         }
         return new StoredRiskProfile(rs.getObject("investor_id", UUID.class),

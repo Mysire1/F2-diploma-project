@@ -4,8 +4,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import com.atlassian.oai.validator.model.Request;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.sql.Connection;
 import java.sql.DriverManager;
@@ -31,7 +31,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.boot.resttestclient.TestRestTemplate;
+import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -42,6 +43,7 @@ import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.transaction.support.TransactionTemplate;
 
+@AutoConfigureTestRestTemplate
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class LedgerReservationsIT {
 
@@ -87,7 +89,7 @@ class LedgerReservationsIT {
         assertThat(created.getStatusCode().value()).isEqualTo(201);
         assertThat(repeated.getStatusCode().value()).isEqualTo(200);
         JsonNode reservation = JSON.readTree(created.getBody());
-        assertThat(reservation.path("status").asText()).isEqualTo("ACTIVE");
+        assertThat(reservation.path("status").asString()).isEqualTo("ACTIVE");
         assertThat(reservation.path("amount").asLong()).isEqualTo(520_000);
         assertThat(JSON.readTree(repeated.getBody()).path("id")).isEqualTo(reservation.path("id"));
         assertThat(balance(owner, "CASH")).isEqualTo(480_000);
@@ -95,7 +97,7 @@ class LedgerReservationsIT {
 
         JsonNode event = awaitEvent("ReservationCreated", orderId);
         assertThat(event.path("payload").path("amount").asLong()).isEqualTo(520_000);
-        assertThat(event.path("eventId").asText()).isNotBlank();
+        assertThat(event.path("eventId").asString()).isNotBlank();
         awaitTrue(() -> jdbc.queryForObject(
                 "SELECT COUNT(*) FROM ledger_outbox WHERE published_at IS NULL", Long.class) == 0);
     }
@@ -128,7 +130,7 @@ class LedgerReservationsIT {
         ResponseEntity<String> released = exchange(HttpMethod.DELETE, RESERVATIONS + "/" + orderId, null, "service");
         ResponseEntity<String> again = exchange(HttpMethod.DELETE, RESERVATIONS + "/" + orderId, null, "service");
         assertThat(released.getStatusCode().value()).isEqualTo(200);
-        assertThat(JSON.readTree(released.getBody()).path("status").asText()).isEqualTo("RELEASED");
+        assertThat(JSON.readTree(released.getBody()).path("status").asString()).isEqualTo("RELEASED");
         assertThat(again.getStatusCode().value()).isEqualTo(200);
         assertThat(shares(owner, instrument, "SHARES")).isEqualTo(10);
         assertThat(shares(owner, instrument, "RESERVED_SHARES")).isZero();
@@ -226,7 +228,8 @@ class LedgerReservationsIT {
             headers.setContentType(MediaType.APPLICATION_JSON);
         }
         ResponseEntity<String> response = rest.exchange(path, method, new HttpEntity<>(body, headers), String.class);
-        Map<String, List<String>> responseHeaders = new HashMap<>(response.getHeaders());
+        Map<String, List<String>> responseHeaders = new HashMap<>();
+        response.getHeaders().forEach(responseHeaders::put);
         OpenApiContract.assertResponseMatches(Request.Method.valueOf(method.name()), path,
                 response.getStatusCode().value(), response.getHeaders().getContentType() == null ? null
                         : response.getHeaders().getContentType().toString(), response.getBody(), responseHeaders);
@@ -301,8 +304,8 @@ class LedgerReservationsIT {
             while (System.nanoTime() < deadline) {
                 for (var record : consumer.poll(Duration.ofMillis(200))) {
                     JsonNode event = JSON.readTree(record.value());
-                    if (type.equals(event.path("eventType").asText())
-                            && orderId.toString().equals(event.path("payload").path("orderId").asText())) {
+                    if (type.equals(event.path("eventType").asString())
+                            && orderId.toString().equals(event.path("payload").path("orderId").asString())) {
                         return event;
                     }
                 }

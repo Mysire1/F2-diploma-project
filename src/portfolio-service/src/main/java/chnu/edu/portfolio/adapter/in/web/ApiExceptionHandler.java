@@ -68,7 +68,7 @@ public class ApiExceptionHandler {
 
     @ExceptionHandler(RiskProfileRequiredException.class)
     ResponseEntity<ProblemDetails> profileRequired(RiskProfileRequiredException e, HttpServletRequest request) {
-        return entity(request, HttpStatus.UNPROCESSABLE_ENTITY, "risk-profile-required",
+        return entity(request, HttpStatus.UNPROCESSABLE_CONTENT, "risk-profile-required",
                 "Спершу пройдіть опитувальник профілю ризику", List.of());
     }
 

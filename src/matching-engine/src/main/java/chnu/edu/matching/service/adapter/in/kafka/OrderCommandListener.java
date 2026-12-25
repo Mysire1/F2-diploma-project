@@ -4,8 +4,8 @@ import chnu.edu.matching.command.EngineCommand;
 import chnu.edu.matching.service.adapter.kafka.CommandMessage;
 import chnu.edu.matching.service.application.CommandProcessor;
 import chnu.edu.matching.service.config.MatchingProperties;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import java.util.Collection;
 import java.util.Map;
 import java.util.UUID;
@@ -43,7 +43,7 @@ public class OrderCommandListener implements ConsumerSeekAware {
         try {
             instrumentId = UUID.fromString(record.key());
             command = objectMapper.readValue(record.value(), CommandMessage.class).toCommand();
-        } catch (IllegalArgumentException | NullPointerException | JsonProcessingException e) {
+        } catch (IllegalArgumentException | NullPointerException | JacksonException e) {
             log.warn("Command at {}-{} moved to DLQ: {}", record.partition(), record.offset(), e.getClass().getSimpleName());
             kafka.send(properties.topics().commandsDlq(), record.key(), record.value());
             processor.skip(record.partition(), record.offset());

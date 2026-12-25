@@ -17,8 +17,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import chnu.edu.common.id.UuidV5;
 import chnu.edu.matching.service.application.CommandProcessor;
 import com.atlassian.oai.validator.model.Request;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.github.tomakehurst.wiremock.WireMockServer;
 import com.nimbusds.jose.JOSEException;
 import com.nimbusds.jose.JWSAlgorithm;
@@ -57,7 +57,8 @@ import java.util.Set;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.boot.resttestclient.TestRestTemplate;
+import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
@@ -73,6 +74,7 @@ import org.springframework.web.socket.WebSocketSession;
 import org.springframework.web.socket.client.standard.StandardWebSocketClient;
 import org.springframework.web.socket.handler.TextWebSocketHandler;
 
+@AutoConfigureTestRestTemplate
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class EngineApiIT {
 
@@ -147,14 +149,14 @@ class EngineApiIT {
     void orderFlow() throws Exception {
         Client alice = connect(token(ALICE, "investor", Instant.now().plusSeconds(300)));
         Client bob = connect(token(BOB, "investor", Instant.now().plusSeconds(300)));
-        assertThat(alice.next().path("type").asText()).isEqualTo("SNAPSHOT");
-        assertThat(bob.next().path("type").asText()).isEqualTo("SNAPSHOT");
+        assertThat(alice.next().path("type").asString()).isEqualTo("SNAPSHOT");
+        assertThat(bob.next().path("type").asString()).isEqualTo("SNAPSHOT");
 
         UUID sellOrder = UuidV5.from(ALICE, "alice-sell-000001");
         ResponseEntity<String> sell = call(HttpMethod.POST, orders(), ALICE, "alice-sell-000001",
                 "{\"side\":\"SELL\",\"type\":\"LIMIT\",\"priceMinor\":50000,\"quantity\":10}");
         assertThat(sell.getStatusCode().value()).isEqualTo(202);
-        assertThat(JSON.readTree(sell.getBody()).path("id").asText()).isEqualTo(sellOrder.toString());
+        assertThat(JSON.readTree(sell.getBody()).path("id").asString()).isEqualTo(sellOrder.toString());
 
         ResponseEntity<String> buy = call(HttpMethod.POST, orders(), BOB, "bob-buy-000000001",
                 "{\"side\":\"BUY\",\"type\":\"LIMIT\",\"priceMinor\":52000,\"quantity\":4}");
@@ -167,10 +169,10 @@ class EngineApiIT {
         JsonNode bobExecution = bob.nextOfType("EXECUTION");
         assertThat(bobExecution.path("filledQuantity").asLong()).isEqualTo(4);
         assertThat(bobExecution.path("priceMinor").asLong()).isEqualTo(50000);
-        assertThat(bobExecution.path("status").asText()).isEqualTo("FILLED");
+        assertThat(bobExecution.path("status").asString()).isEqualTo("FILLED");
         JsonNode aliceExecution = alice.nextOfType("EXECUTION");
-        assertThat(aliceExecution.path("orderId").asText()).isEqualTo(sellOrder.toString());
-        assertThat(aliceExecution.path("status").asText()).isEqualTo("PARTIALLY_FILLED");
+        assertThat(aliceExecution.path("orderId").asString()).isEqualTo(sellOrder.toString());
+        assertThat(aliceExecution.path("status").asString()).isEqualTo("PARTIALLY_FILLED");
         assertThat(alice.nextOfType("DEPTH").path("depth").path("asks").get(0).path("quantity").asLong())
                 .isEqualTo(6);
 
@@ -180,10 +182,10 @@ class EngineApiIT {
         ResponseEntity<String> cancelled = call(HttpMethod.DELETE, orders() + "/" + sellOrder, ALICE, null, null);
         assertThat(cancelled.getStatusCode().value()).isEqualTo(200);
         JsonNode order = JSON.readTree(cancelled.getBody());
-        assertThat(order.path("status").asText()).isEqualTo("CANCELLED");
+        assertThat(order.path("status").asString()).isEqualTo("CANCELLED");
         assertThat(order.path("quantity").asLong()).isEqualTo(10);
         assertThat(order.path("remainingQuantity").asLong()).isZero();
-        assertThat(alice.nextOfType("EXECUTION").path("status").asText()).isEqualTo("CANCELLED");
+        assertThat(alice.nextOfType("EXECUTION").path("status").asString()).isEqualTo("CANCELLED");
 
         ResponseEntity<String> again = call(HttpMethod.DELETE, orders() + "/" + sellOrder, ALICE, null, null);
         assertThat(again.getStatusCode().value()).isEqualTo(409);
@@ -220,7 +222,7 @@ class EngineApiIT {
     @DisplayName("API-WS-01: connection is closed with 4401 when the token expires; invalid tokens are refused")
     void webSocketTokenExpiry() throws Exception {
         Client client = connect(token(ALICE, "investor", Instant.now().plusSeconds(2)));
-        assertThat(client.next().path("type").asText()).isEqualTo("SNAPSHOT");
+        assertThat(client.next().path("type").asString()).isEqualTo("SNAPSHOT");
 
         CloseStatus status = client.closed.get(10, TimeUnit.SECONDS);
         assertThat(status.getCode()).isEqualTo(4401);
@@ -243,7 +245,8 @@ class EngineApiIT {
             headers.setContentType(MediaType.APPLICATION_JSON);
         }
         ResponseEntity<String> response = rest.exchange(path, method, new HttpEntity<>(body, headers), String.class);
-        Map<String, List<String>> responseHeaders = new HashMap<>(response.getHeaders());
+        Map<String, List<String>> responseHeaders = new HashMap<>();
+        response.getHeaders().forEach(responseHeaders::put);
         OpenApiContract.assertResponseMatches(Request.Method.valueOf(method.name()), path,
                 response.getStatusCode().value(),
                 response.getHeaders().getContentType() == null ? null : response.getHeaders().getContentType().toString(),
@@ -343,7 +346,7 @@ class EngineApiIT {
         JsonNode nextOfType(String type) throws InterruptedException {
             while (true) {
                 JsonNode message = next();
-                if (type.equals(message.path("type").asText())) {
+                if (type.equals(message.path("type").asString())) {
                     return message;
                 }
             }

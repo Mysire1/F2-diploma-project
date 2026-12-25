@@ -21,7 +21,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.springframework.test.context.DynamicPropertyRegistry;
-import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.postgresql.PostgreSQLContainer;
 import org.testcontainers.kafka.KafkaContainer;
 
 final class TestSupport {
@@ -29,7 +29,7 @@ final class TestSupport {
     static final String ISSUER = "https://keycloak.test/realms/crowdinvest";
     static final String AUDIENCE = "distribution-service";
 
-    static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:16.16-alpine")
+    static final PostgreSQLContainer POSTGRES = new PostgreSQLContainer("postgres:16.16-alpine")
             .withDatabaseName("distribution").withUsername("distribution").withPassword("test-owner-only");
     static final KeyPair KEYS = rsaKeys();
 

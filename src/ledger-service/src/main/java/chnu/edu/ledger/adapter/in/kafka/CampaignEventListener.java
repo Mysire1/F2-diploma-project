@@ -2,8 +2,8 @@ package chnu.edu.ledger.adapter.in.kafka;
 
 import chnu.edu.ledger.application.InvestmentSagaOrchestrator;
 import chnu.edu.ledger.application.TrancheService;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.util.UUID;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
@@ -30,22 +30,22 @@ public class CampaignEventListener {
             topics = "${ledger.topics.campaign-events}")
     public void onEvent(ConsumerRecord<String, String> record) throws IOException {
         JsonNode event = objectMapper.readTree(record.value());
-        if ("StageApproved".equals(event.path("eventType").asText()) && event.hasNonNull("eventId")) {
+        if ("StageApproved".equals(event.path("eventType").asString()) && event.hasNonNull("eventId")) {
             JsonNode stage = event.path("payload");
-            tranches.release(UUID.fromString(event.path("eventId").asText()), new TrancheService.StageApproved(
-                    UUID.fromString(stage.path("campaignId").asText()), UUID.fromString(stage.path("stageId").asText()),
-                    UUID.fromString(stage.path("issuerUserId").asText()), stage.path("cumulativeTrancheBp").asInt()));
+            tranches.release(UUID.fromString(event.path("eventId").asString()), new TrancheService.StageApproved(
+                    UUID.fromString(stage.path("campaignId").asString()), UUID.fromString(stage.path("stageId").asString()),
+                    UUID.fromString(stage.path("issuerUserId").asString()), stage.path("cumulativeTrancheBp").asInt()));
             return;
         }
-        if (!INVESTMENT_RESERVED.equals(event.path("eventType").asText()) || !event.hasNonNull("eventId")) {
+        if (!INVESTMENT_RESERVED.equals(event.path("eventType").asString()) || !event.hasNonNull("eventId")) {
             return;
         }
         JsonNode payload = event.path("payload");
-        orchestrator.start(UUID.fromString(event.path("eventId").asText()),
+        orchestrator.start(UUID.fromString(event.path("eventId").asString()),
                 new InvestmentSagaOrchestrator.InvestmentReserved(
-                        UUID.fromString(payload.path("investmentId").asText()),
-                        UUID.fromString(payload.path("campaignId").asText()),
-                        UUID.fromString(payload.path("investorId").asText()),
+                        UUID.fromString(payload.path("investmentId").asString()),
+                        UUID.fromString(payload.path("campaignId").asString()),
+                        UUID.fromString(payload.path("investorId").asString()),
                         payload.path("amountMinor").asLong(), payload.path("shares").asLong()));
     }
 }

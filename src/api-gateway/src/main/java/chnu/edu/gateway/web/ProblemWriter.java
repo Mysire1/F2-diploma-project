@@ -1,8 +1,8 @@
 package chnu.edu.gateway.web;
 
 import chnu.edu.common.problem.ProblemDetails;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.ObjectMapper;
 import org.springframework.core.io.buffer.DataBuffer;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -40,7 +40,7 @@ public class ProblemWriter {
     byte[] serialize(ProblemDetails problem) {
         try {
             return objectMapper.writeValueAsBytes(problem);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             throw new IllegalStateException("Problem Details cannot be serialized", e);
         }
     }

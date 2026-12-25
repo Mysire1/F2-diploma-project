@@ -2,7 +2,7 @@ package chnu.edu.gateway.web;
 
 import java.net.ConnectException;
 import java.util.concurrent.TimeoutException;
-import org.springframework.boot.web.reactive.error.ErrorWebExceptionHandler;
+import org.springframework.boot.webflux.error.ErrorWebExceptionHandler;
 import org.springframework.core.annotation.Order;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
@@ -58,7 +58,7 @@ public class ProblemErrorHandler implements ErrorWebExceptionHandler {
         return switch (status) {
             case NOT_FOUND -> "not-found";
             case METHOD_NOT_ALLOWED -> "method-not-allowed";
-            case PAYLOAD_TOO_LARGE -> "payload-too-large";
+            case CONTENT_TOO_LARGE -> "payload-too-large";
             case UNSUPPORTED_MEDIA_TYPE -> "unsupported-media-type";
             case BAD_REQUEST -> "bad-request";
             case SERVICE_UNAVAILABLE -> "service-unavailable";
@@ -71,7 +71,7 @@ public class ProblemErrorHandler implements ErrorWebExceptionHandler {
         return switch (status) {
             case NOT_FOUND -> "Ресурс не знайдено";
             case METHOD_NOT_ALLOWED -> "Метод не підтримується";
-            case PAYLOAD_TOO_LARGE -> "Тіло запиту перевищує 16 КіБ";
+            case CONTENT_TOO_LARGE -> "Тіло запиту перевищує 16 КіБ";
             case SERVICE_UNAVAILABLE -> "Сервіс тимчасово недоступний";
             case GATEWAY_TIMEOUT -> "Сервіс не відповів вчасно";
             case INTERNAL_SERVER_ERROR -> "Внутрішня помилка";

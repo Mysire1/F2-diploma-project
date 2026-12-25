@@ -11,8 +11,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import chnu.edu.ledger.adapter.in.web.WebhookSignatureVerifier;
 import com.atlassian.oai.validator.model.Request;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
@@ -35,7 +35,8 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.boot.resttestclient.TestRestTemplate;
+import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -44,6 +45,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
+@AutoConfigureTestRestTemplate
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class InvestmentSagaIT {
 
@@ -200,7 +202,7 @@ class InvestmentSagaIT {
     @DisplayName("UC-01 Happy Path, SRS-FUN-11: payment request, signed webhook, escrow postings and share issue")
     void happyPath() throws Exception {
         Investment investment = awaitingPayment();
-        assertThat(eventPayload(investment.id(), "InvestmentPaymentPending").path("paymentUrl").asText())
+        assertThat(eventPayload(investment.id(), "InvestmentPaymentPending").path("paymentUrl").asString())
                 .isEqualTo("http://psp.test/pay/" + investment.id());
         TestSupport.PSP.verify(1, postRequestedFor(urlEqualTo("/payments"))
                 .withHeader("Idempotency-Key", equalTo(investment.id().toString())));

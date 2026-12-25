@@ -2,8 +2,8 @@ package chnu.edu.notification;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -112,8 +112,8 @@ class NotificationIT {
 
         assertThat(elapsed).isLessThan(Duration.ofSeconds(60));
         assertThat(messagesTo(issuer)).hasSize(1);
-        assertThat(tranche.get(0).path("Subject").asText()).isEqualTo("Транш вивільнено");
-        assertThat(payout.get(0).path("Subject").asText()).isEqualTo("Нараховано виплату");
-        assertThat(payout.get(0).path("Snippet").asText()).contains("33,34 грн");
+        assertThat(tranche.get(0).path("Subject").asString()).isEqualTo("Транш вивільнено");
+        assertThat(payout.get(0).path("Subject").asString()).isEqualTo("Нараховано виплату");
+        assertThat(payout.get(0).path("Snippet").asString()).contains("33,34 грн");
     }
 }

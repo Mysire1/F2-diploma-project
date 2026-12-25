@@ -5,29 +5,32 @@ plugins {
 dependencies {
     implementation platform(libs.spring.boot.dependencies)
     implementation project(':matching-core')
-    implementation libs.spring.boot.starter.web
+    implementation libs.spring.boot.starter.webmvc
     implementation libs.spring.boot.starter.actuator
     implementation libs.spring.boot.starter.validation
     implementation libs.spring.boot.starter.security
-    implementation libs.spring.boot.starter.oauth2.resource.server
-    implementation libs.spring.boot.starter.oauth2.client
+    implementation libs.spring.boot.starter.security.oauth2.resource.server
+    implementation libs.spring.boot.starter.security.oauth2.client
     implementation libs.spring.boot.starter.websocket
-    implementation libs.resilience4j.spring.boot3
+    implementation libs.resilience4j.spring.boot4
     implementation libs.spring.boot.starter.jdbc
-    implementation libs.spring.kafka
-    implementation libs.flyway.core
+    implementation libs.spring.boot.starter.kafka
+    implementation libs.spring.boot.starter.flyway
     implementation libs.flyway.database.postgresql
     runtimeOnly libs.postgresql
 
     testImplementation platform(libs.spring.boot.dependencies)
     testImplementation libs.spring.boot.starter.test
+    testImplementation libs.spring.boot.starter.webmvc.test
+    testImplementation libs.spring.boot.resttestclient
+    testImplementation libs.spring.boot.starter.restclient
     testImplementation libs.spring.boot.testcontainers
     testImplementation libs.spring.kafka.test
     testImplementation libs.testcontainers.junit.jupiter
     testImplementation libs.testcontainers.kafka
     testImplementation libs.testcontainers.postgresql
     testImplementation libs.archunit.junit5
-    testImplementation libs.spring.security.test
+    testImplementation libs.spring.boot.starter.security.test
     testImplementation libs.wiremock.standalone
     testImplementation libs.swagger.request.validator.core
 }

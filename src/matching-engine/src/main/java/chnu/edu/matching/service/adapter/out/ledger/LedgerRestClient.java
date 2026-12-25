@@ -100,7 +100,7 @@ public class LedgerRestClient implements LedgerReservations, AutoCloseable {
         try {
             circuitBreaker.executeSupplier(request);
         } catch (HttpClientErrorException e) {
-            if (e.getStatusCode().isSameCodeAs(HttpStatus.UNPROCESSABLE_ENTITY)) {
+            if (e.getStatusCode().isSameCodeAs(HttpStatus.UNPROCESSABLE_CONTENT)) {
                 throw new InsufficientFundsException("Insufficient funds or shares for the reservation");
             }
             throw new IllegalStateException("Ledger rejected the request with " + e.getStatusCode(), e);
