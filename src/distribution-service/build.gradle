@@ -1,0 +1,57 @@
+plugins {
+    alias(libs.plugins.spring.boot)
+}
+
+dependencies {
+    implementation platform(libs.spring.boot.dependencies)
+    implementation project(':common')
+    implementation libs.spring.boot.starter.web
+    implementation libs.spring.boot.starter.actuator
+    implementation libs.spring.boot.starter.validation
+    implementation libs.spring.boot.starter.security
+    implementation libs.spring.boot.starter.oauth2.resource.server
+    implementation libs.spring.boot.starter.oauth2.client
+    implementation libs.resilience4j.spring.boot3
+    implementation libs.spring.boot.starter.jdbc
+    implementation libs.spring.kafka
+    implementation libs.flyway.core
+    implementation libs.flyway.database.postgresql
+    runtimeOnly libs.postgresql
+
+    testImplementation platform(libs.spring.boot.dependencies)
+    testImplementation libs.jqwik
+    testImplementation libs.spring.boot.starter.test
+    testImplementation libs.spring.security.test
+    testImplementation libs.testcontainers.junit.jupiter
+    testImplementation libs.testcontainers.kafka
+    testImplementation libs.testcontainers.postgresql
+    testImplementation libs.archunit.junit5
+    testImplementation libs.swagger.request.validator.core
+    testImplementation libs.wiremock.standalone
+}
+
+tasks.named('jar') {
+    enabled = false
+}
+
+tasks.withType(Test).configureEach {
+    systemProperty 'openapi.spec', rootProject.file('docs/api/openapi.yaml').absolutePath
+}
+
+tasks.named('jacocoTestCoverageVerification') {
+    dependsOn 'test'
+    violationRules {
+        rule {
+            element = 'PACKAGE'
+            includes = ['chnu.edu.distribution.domain*']
+            limit {
+                counter = 'LINE'
+                minimum = 0.80
+            }
+        }
+    }
+}
+
+tasks.named('check') {
+    dependsOn 'jacocoTestCoverageVerification'
+}

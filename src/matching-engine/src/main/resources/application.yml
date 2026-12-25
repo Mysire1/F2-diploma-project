@@ -1,0 +1,104 @@
+spring:
+  application:
+    name: matching-engine
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: true
+    serialization:
+      write-dates-as-timestamps: false
+    default-property-inclusion: non_null
+  threads:
+    virtual:
+      enabled: true
+  datasource:
+    url: jdbc:postgresql://${MATCHING_DB_HOST:localhost}:${MATCHING_DB_PORT:5433}/${MATCHING_DB_NAME:matching}
+    username: ${MATCHING_DB_USER:matching}
+    password: ${MATCHING_DB_PASSWORD:change-me}
+  flyway:
+    enabled: true
+  security:
+    oauth2:
+      client:
+        registration:
+          ledger:
+            provider: keycloak
+            client-id: ${MATCHING_CLIENT_ID:matching-engine}
+            client-secret: ${MATCHING_CLIENT_SECRET:change-me}
+            authorization-grant-type: client_credentials
+        provider:
+          keycloak:
+            token-uri: ${KEYCLOAK_REALM_URL:${KEYCLOAK_ISSUER:http://localhost:8180/realms/crowdinvest}}/protocol/openid-connect/token
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    consumer:
+      group-id: matching-engine
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      isolation-level: read_committed
+      properties:
+        session.timeout.ms: 10000
+        heartbeat.interval.ms: 3000
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+    producer:
+      acks: all
+      transaction-id-prefix: matching-engine-${HOSTNAME:local}-
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      properties:
+        enable.idempotence: true
+        delivery.timeout.ms: 30000
+        request.timeout.ms: 2000
+
+server:
+  port: ${SERVER_PORT:8080}
+  error:
+    include-stacktrace: never
+    include-message: never
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+      group:
+        readiness:
+          include: readinessState,matchingEngine
+
+logging:
+  structured:
+    format:
+      console: ecs
+
+matching:
+  deduplication-window: 24h
+  topics:
+    commands: orders.commands
+    commands-dlq: orders.commands.dlq
+    events: matching.events
+    partitions: 3
+    replication-factor: 1
+  snapshot:
+    every-commands: 1000
+    interval: 30s
+    keep: 3
+  release:
+    enabled: false
+    group-id: matching-engine-reservation-release
+  ledger:
+    base-url: ${LEDGER_BASE_URL:http://localhost:8081}
+    retry-base-delay: 1s
+    client-registration: ledger
+  api:
+    cancel-timeout: 2s
+    retry-after-seconds: 5
+  security:
+    issuer: ${KEYCLOAK_ISSUER:http://localhost:8180/realms/crowdinvest}
+    audience: ${JWT_AUDIENCE:matching-engine}
+    public-key-location: ${JWT_PUBLIC_KEY_LOCATION:}
+    jwk-set-uri: ${KEYCLOAK_REALM_URL:${KEYCLOAK_ISSUER:http://localhost:8180/realms/crowdinvest}}/protocol/openid-connect/certs
+    allowed-origin: ${WEB_UI_ORIGIN:https://app.crowdinvest.local,http://localhost:5173}
