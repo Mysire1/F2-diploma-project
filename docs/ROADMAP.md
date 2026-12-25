@@ -133,7 +133,7 @@
 - **SRS:** FUN-17, FUN-18, FUN-19.
 - **Записка:** 3.7 (продовження).
 
-### [ ] M5.7. API Gateway і Keycloak
+### [x] M5.7. API Gateway і Keycloak
 
 - `deploy/keycloak/realm-export.json`: ролі `investor`, `issuer`, `verifier`, `admin`, `service`; клієнти (Web UI — public + PKCE; сервісні — confidential); `hashAlgorithm(argon2)`, Brute Force Detection, TOTP для `issuer`/`verifier`/`admin`; access token 5 хв, ротація refresh token.
 - Gateway: маршрути за 2.5.1, `/internal/**` → 404, RequestRateLimiter (100/с на `sub`, 20/с для заявок, 10/с на IP без токена), RequestSize 16 КіБ, CORS лише для Web UI, `traceparent`.
