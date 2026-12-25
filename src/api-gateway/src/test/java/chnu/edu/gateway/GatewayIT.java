@@ -79,7 +79,12 @@ class GatewayIT {
                 Arguments.of("API-REQ-11", HttpMethod.PUT, "/api/v1/risk-profile"),
                 Arguments.of("API-REQ-12", HttpMethod.POST, "/api/v1/portfolio-proposals"),
                 Arguments.of("API-REQ-13", HttpMethod.POST, "/api/v1/campaigns/" + ID + "/distributions"),
-                Arguments.of("API-REQ-14", HttpMethod.GET, "/api/v1/distributions/" + ID));
+                Arguments.of("API-REQ-14", HttpMethod.GET, "/api/v1/distributions/" + ID),
+                Arguments.of("API-REQ-15", HttpMethod.POST, "/api/v1/campaigns"),
+                Arguments.of("API-REQ-16", HttpMethod.GET, "/api/v1/campaigns"),
+                Arguments.of("API-REQ-17", HttpMethod.GET, "/api/v1/campaigns/" + ID),
+                Arguments.of("API-REQ-18", HttpMethod.POST, "/api/v1/campaigns/" + ID + "/transitions"),
+                Arguments.of("API-REQ-19", HttpMethod.PUT, "/api/v1/campaigns/" + ID + "/stages/" + ID + "/submission"));
     }
 
     private WebTestClient.RequestHeadersSpec<?> request(HttpMethod method, String path, String token) {

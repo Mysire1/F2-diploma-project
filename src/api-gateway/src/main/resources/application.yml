@@ -21,7 +21,7 @@ spring:
             - id: campaign
               uri: ${CAMPAIGN_SERVICE_URL:http://localhost:8082}
               predicates:
-                - Path=/api/v1/campaigns/{campaignId}/investments,/api/v1/investments,/api/v1/investments/{investmentId},/api/v1/campaigns/{campaignId}/stages/{stageId}/decision
+                - Path=/api/v1/campaigns,/api/v1/campaigns/{campaignId},/api/v1/campaigns/{campaignId}/transitions,/api/v1/campaigns/{campaignId}/investments,/api/v1/investments,/api/v1/investments/{investmentId},/api/v1/campaigns/{campaignId}/stages/{stageId}/decision,/api/v1/campaigns/{campaignId}/stages/{stageId}/submission
               filters:
                 - name: RequestRateLimiter
                   args:
