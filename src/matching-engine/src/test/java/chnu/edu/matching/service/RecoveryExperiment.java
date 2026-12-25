@@ -12,6 +12,7 @@ import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -48,7 +49,7 @@ class RecoveryExperiment {
         result.put("scenarios", scenarios);
 
         Path dir = Path.of(System.getProperty("experiments.dir", "experiments"))
-                .resolve(LocalDate.now() + "-matching-recovery");
+                .resolve(LocalDate.now(ZoneOffset.UTC) + "-matching-recovery");
         Files.createDirectories(dir);
         Files.writeString(dir.resolve("results.json"),
                 JournalHarness.JSON.writerWithDefaultPrettyPrinter().writeValueAsString(result));

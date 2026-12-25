@@ -16,6 +16,7 @@ import tools.jackson.databind.ObjectMapper;
 import java.io.IOException;
 import java.time.Duration;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -153,9 +154,9 @@ class DistributionServiceIT {
         ledgerHolders(campaign.id(), Map.of(a, 5L, b, 5L, c, 5L));
 
         ResponseEntity<String> created = distribute(campaign, campaign.issuer(), "issuer", "distribution-key-0001",
-                10_000, LocalDate.now().minusDays(1));
+                10_000, LocalDate.now(ZoneOffset.UTC).minusDays(1));
         ResponseEntity<String> repeated = distribute(campaign, campaign.issuer(), "issuer", "distribution-key-0001",
-                10_000, LocalDate.now().minusDays(1));
+                10_000, LocalDate.now(ZoneOffset.UTC).minusDays(1));
 
         assertThat(created.getStatusCode().value()).isEqualTo(202);
         UUID id = UUID.fromString(JSON.readTree(created.getBody()).path("id").asString());
@@ -184,7 +185,7 @@ class DistributionServiceIT {
         TestSupport.STUBS.stubFor(post(urlEqualTo("/payouts")).willReturn(aResponse().withStatus(503)));
 
         UUID id = UUID.fromString(JSON.readTree(distribute(campaign, campaign.issuer(), "issuer",
-                "distribution-key-0002", 1_000, LocalDate.now()).getBody()).path("id").asString());
+                "distribution-key-0002", 1_000, LocalDate.now(ZoneOffset.UTC)).getBody()).path("id").asString());
         awaitStatus(id, campaign.issuer(), "PAYING");
         Thread.sleep(600);
         stubs();
@@ -203,17 +204,17 @@ class DistributionServiceIT {
         ledgerHolders(campaign.id(), Map.of());
 
         assertThat(distribute(campaign, UUID.randomUUID(), "issuer", "distribution-key-0003", 1_000,
-                LocalDate.now()).getStatusCode().value()).isEqualTo(404);
-        assertThat(distribute(selling, selling.issuer(), "issuer", "distribution-key-0004", 1_000, LocalDate.now())
+                LocalDate.now(ZoneOffset.UTC)).getStatusCode().value()).isEqualTo(404);
+        assertThat(distribute(selling, selling.issuer(), "issuer", "distribution-key-0004", 1_000, LocalDate.now(ZoneOffset.UTC))
                 .getStatusCode().value()).isEqualTo(409);
         assertThat(distribute(campaign, campaign.issuer(), "issuer", "distribution-key-0005", 1_000,
-                LocalDate.now().plusDays(2)).getStatusCode().value()).isEqualTo(422);
-        assertThat(distribute(campaign, campaign.issuer(), "issuer", "short", 1_000, LocalDate.now())
+                LocalDate.now(ZoneOffset.UTC).plusDays(2)).getStatusCode().value()).isEqualTo(422);
+        assertThat(distribute(campaign, campaign.issuer(), "issuer", "short", 1_000, LocalDate.now(ZoneOffset.UTC))
                 .getStatusCode().value()).isEqualTo(400);
         assertThat(distribute(campaign, campaign.issuer(), "investor", "distribution-key-0006", 1_000,
-                LocalDate.now()).getStatusCode().value()).isEqualTo(403);
+                LocalDate.now(ZoneOffset.UTC)).getStatusCode().value()).isEqualTo(403);
         UUID empty = UUID.fromString(JSON.readTree(distribute(campaign, UUID.randomUUID(), "admin",
-                "distribution-key-0007", 1_000, LocalDate.now()).getBody()).path("id").asString());
+                "distribution-key-0007", 1_000, LocalDate.now(ZoneOffset.UTC)).getBody()).path("id").asString());
         assertThat(awaitStatus(empty, campaign.issuer(), "FAILED").path("paidMinor").asLong()).isZero();
         assertThat(call(HttpMethod.GET, "/api/v1/distributions/" + empty, UUID.randomUUID(), "issuer", null, null)
                 .getStatusCode().value()).isEqualTo(404);
