@@ -719,6 +719,73 @@ Helm-чарт `deploy/helm/crowdinvest` описує систему для кл�
 
 ## 3.11. Спостережуваність
 
+Спостережуваність побудовано на OpenTelemetry: сервіси експортують trace, метрики й логи за протоколом OTLP в OpenTelemetry Collector, який передає trace в Jaeger, метрики — в Prometheus, а логи — в Loki ([SRS-NFR-OBS-01](srs.md#srs-nfr-obs-01)). Grafana показує дані з усіх трьох сховищ, а Prometheus Alertmanager надсилає сповіщення ([SRS-NFR-OBS-02](srs.md#srs-nfr-obs-02)). Схему потоків телеметрії наведено на рисунку 3.2.
+
+```mermaid
+flowchart LR
+  services["9 сервісів<br/>[Spring Boot 4, OTLP]"] --> collector["OpenTelemetry Collector"]
+  collector --> jaeger["Jaeger<br/>trace"]
+  collector --> prometheus["Prometheus<br/>метрики, правила"]
+  collector --> loki["Loki<br/>логи"]
+  prometheus --> alertmanager["Alertmanager"] --> mail["Mailpit<br/>(email)"]
+  grafana["Grafana"] --> jaeger
+  grafana --> prometheus
+  grafana --> loki
+```
+
+Рисунок 3.2 – Потоки телеметрії
+
+### 3.11.1. Інструментування сервісів
+
+Спільний модуль `src/observability` підключає стартер OpenTelemetry Spring Boot 4 і додає три механізми, яких немає в стандартній конфігурації:
+
+- **логи в OTLP** — апендер Logback OpenTelemetry додається до кореневого логера, тому кожен запис логу потрапляє в Loki разом з `trace_id` і `span_id`;
+- **trace через Transactional Outbox** — `OutboxAdapter` зберігає `traceparent` поточного запиту в стовпці `traceparent` таблиці outbox (2.7), а `OutboxRelay` публікує подію в span, дочірньому до збереженого контексту. Тому асинхронна публікація не розриває trace;
+- **метрика черги outbox** — `outbox_backlog` показує кількість неопублікованих подій для Campaign, Ledger і Distribution Service.
+
+Спостереження (Micrometer Observation) увімкнено для HTTP-сервера, HTTP-клієнтів (`RestClient` з `ObservationRegistry`), продюсерів і слухачів Kafka; контекст передається в заголовку `traceparent` (W3C Trace Context) і для HTTP-запитів, і для повідомлень Kafka. Частка трасованих запитів — 100 % (`management.tracing.sampling.probability = 1.0`). Saga інвестування зберігає `traceparent` у `payload` і продовжує trace, коли планувальник запитує платіж; імітатор провайдера передає `traceparent` у вебхуку (IM-26). API Gateway починає новий trace на межі довіри B1 і передає його сервісам.
+
+### 3.11.2. Метрики, дашборд і правила сповіщень
+
+Гістограми затримок HTTP експортуються в секундах, тому p95 обчислюється функцією `histogram_quantile`. Дашборд Grafana «CrowdInvest — огляд сервісів» містить шість панелей: p95 затримки за сервісом і маршрутом, частку відповідей 5xx, інтенсивність запитів, відставання споживачів Kafka, чергу outbox і відмови 403/404 за `sub`.
+
+Правила Prometheus наведено в таблиці 3.16.
+
+Таблиця 3.16 – Правила сповіщень
+
+| Правило | Умова | Вимога |
+| --- | --- | --- |
+| `InvestmentLatencyP95High` | p95 `POST .../investments` > 200 мс протягом 5 хв | [SRS-NFR-PERF-01](srs.md#srs-nfr-perf-01), [SRS-NFR-OBS-02](srs.md#srs-nfr-obs-02) |
+| `OrderLatencyP95High` | p95 `POST .../orders` > 100 мс протягом 5 хв | [SRS-NFR-PERF-04](srs.md#srs-nfr-perf-04), [SRS-NFR-OBS-02](srs.md#srs-nfr-obs-02) |
+| `KafkaConsumerLagHigh` | Відставання споживача > 1000 повідомлень протягом 1 хв | [SRS-NFR-OBS-02](srs.md#srs-nfr-obs-02) |
+| `OutboxBacklogGrowing` | Понад 100 неопублікованих подій outbox протягом 5 хв | 2.1 (Transactional Outbox) |
+| `ResourceEnumerationSuspected` | Понад 20 відповідей 403/404 на ендпоінтах з ідентифікаторами для одного `sub` за 1 хв | 2.4.8 |
+| `InvalidWebhookSignatures` | Понад 5 вебхуків з недійсним підписом за 5 хв | 2.4.8 |
+| `Watchdog` | Спрацьовує завжди | Перевірка доставки сповіщень |
+
+Правила перевіряються модульними тестами `promtool test rules` на синтетичних рядах: кожне правило спрацьовує за порушення порогу, а правила затримки, відставання споживача й перебору ідентифікаторів не спрацьовують для рядів без порушення. Тести, перевірку правил і конфігурації Collector виконує окреме завдання CI. Alertmanager надсилає сповіщення електронною поштою; локально листи приймає Mailpit.
+
+### 3.11.3. Перевірка
+
+У Docker Compose разом із системою запускаються Collector, Jaeger, Prometheus, Alertmanager, Loki і Grafana; сирі дані перевірки — у `experiments/2026-12-25-observability/`. Сценарій `tools/uc01-trace.py` виконує UC-01 через API Gateway:
+
+1. емітент створює кампанію (з налаштуванням TOTP під час першого входу);
+2. адміністратор відкриває збір коштів;
+3. інвестор інвестує 2000,00 грн і підтверджує платіж на сторінці провайдера.
+
+Інвестиція перейшла в `CONFIRMED` через 2,3 с після запиту. У Jaeger увесь сценарій видно одним trace з 44 span-ів і 7 сервісів тривалістю 1,25 с:
+
+- API Gateway і запит у Campaign Service;
+- публікація `InvestmentReserved` з outbox і її обробка в Ledger & Escrow, Scoring і Distribution Service;
+- запит платежу Saga до імітатора провайдера;
+- вебхук через API Gateway у Ledger & Escrow Service;
+- публікація `InvestmentPaymentPending` і `InvestmentConfirmed`;
+- обробка цих подій у Campaign і Notification Service.
+
+Логи сервісів із тим самим `trace_id` знаходяться в Loki. Сповіщення `Watchdog` надійшло листом на адресу оператора через Alertmanager, що підтверджує доставку сповіщень. Спрацювання правил затримки й відставання під реальним навантаженням перевіряє віха M7.2.
+
+У Helm-чарті експорт телеметрії вмикається параметром `observability.collectorUrl`.
+
 ## 3.12. Тестування та експериментальне дослідження
 
 ## Висновки до розділу 3

@@ -173,7 +173,7 @@
 - Перевірка в kind або minikube: `helm install` без помилок.
 - **SRS:** SCAL-01, INFRA-01.
 
-### [ ] M6.5. Observability
+### [x] M6.5. Observability
 
 - OpenTelemetry (Java agent або Spring Boot starter) → OTel Collector → Jaeger, Prometheus, Loki; дашборди Grafana (затримки, помилки, відставання споживачів, черга outbox); правила Alertmanager (OBS-02, алерти безпеки з 2.4.8).
 - **SRS:** OBS-01, OBS-02.
