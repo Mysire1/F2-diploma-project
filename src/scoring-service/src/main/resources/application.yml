@@ -1,0 +1,66 @@
+spring:
+  application:
+    name: scoring-service
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: true
+    default-property-inclusion: non_null
+  threads:
+    virtual:
+      enabled: true
+  datasource:
+    url: jdbc:postgresql://${SCORING_DB_HOST:localhost}:${SCORING_DB_PORT:5436}/${SCORING_DB_NAME:scoring}
+    username: ${SCORING_DB_USER:scoring}
+    password: ${SCORING_DB_PASSWORD:change-me}
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    consumer:
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      isolation-level: read_committed
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      properties:
+        session.timeout.ms: 10000
+        heartbeat.interval.ms: 3000
+
+server:
+  port: ${SERVER_PORT:8083}
+  error:
+    include-stacktrace: never
+    include-message: never
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+logging:
+  structured:
+    format:
+      console: ecs
+
+scoring:
+  topics:
+    campaign-events: campaign.events
+  security:
+    issuer: ${KEYCLOAK_ISSUER:http://localhost:8180/realms/crowdinvest}
+    audience: ${JWT_AUDIENCE:scoring-service}
+    public-key-location: ${JWT_PUBLIC_KEY_LOCATION:}
+    jwk-set-uri: ${KEYCLOAK_REALM_URL:${KEYCLOAK_ISSUER:http://localhost:8180/realms/crowdinvest}}/protocol/openid-connect/certs
+  risk-data:
+    fixtures: ${SCORING_RISK_FIXTURES:classpath:risk-data/regions.json}
+    timeout: 2s
+    latency: ${SCORING_RISK_LATENCY:0s}
+  simulation:
+    volume-volatility-bp: 2000
+    price-volatility-bp: 1500
+    max-default-probability-bp: 3000
+    recovery-rate-bp: 3000
+    scenarios: 10000
+  cache-ttl: 1h
