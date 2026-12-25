@@ -2,7 +2,7 @@
   "realm": "crowdinvest",
   "displayName": "CrowdInvest",
   "enabled": true,
-  "sslRequired": "external",
+  "sslRequired": "${KC_REALM_SSL_REQUIRED:external}",
   "registrationAllowed": false,
   "loginWithEmailAllowed": true,
   "duplicateEmailsAllowed": false,
