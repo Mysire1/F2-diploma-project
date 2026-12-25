@@ -1,0 +1,30 @@
+package chnu.edu.campaign;
+
+import static com.tngtech.archunit.lang.syntax.ArchRuleDefinition.noClasses;
+
+import com.tngtech.archunit.core.importer.ImportOption;
+import com.tngtech.archunit.junit.AnalyzeClasses;
+import com.tngtech.archunit.junit.ArchTest;
+import com.tngtech.archunit.lang.ArchRule;
+
+@AnalyzeClasses(packages = "chnu.edu.campaign", importOptions = ImportOption.DoNotIncludeTests.class)
+class ArchitectureTest {
+
+    @ArchTest
+    static final ArchRule inboundDoesNotUseOutbound = noClasses().that().resideInAPackage("..adapter.in..")
+            .should().dependOnClassesThat().resideInAPackage("..adapter.out..");
+
+    @ArchTest
+    static final ArchRule inboundDoesNotUseRepositories = noClasses().that().resideInAPackage("..adapter.in..")
+            .should().dependOnClassesThat().resideInAnyPackage("org.springframework.jdbc..", "org.springframework.data.redis..");
+
+    @ArchTest
+    static final ArchRule coreDoesNotDependOnSpring = noClasses()
+            .that().resideInAnyPackage("..campaign.domain..", "..campaign.application..")
+            .should().dependOnClassesThat().resideInAnyPackage("org.springframework..");
+
+    @ArchTest
+    static final ArchRule coreDoesNotDependOnAdapters = noClasses()
+            .that().resideInAnyPackage("..campaign.domain..", "..campaign.application..")
+            .should().dependOnClassesThat().resideInAPackage("..adapter..");
+}
