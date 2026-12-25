@@ -13,6 +13,10 @@ data:
   KEYCLOAK_ISSUER: {{ printf "%s/realms/crowdinvest" $root.Values.publicUrls.keycloak | quote }}
   KEYCLOAK_REALM_URL: {{ printf "http://%s-keycloak:8180/realms/crowdinvest" $root.Release.Name | quote }}
   {{- end }}
+  {{- if $root.Values.observability.collectorUrl }}
+  OTEL_EXPORT_ENABLED: "true"
+  OTEL_COLLECTOR_URL: {{ $root.Values.observability.collectorUrl | quote }}
+  {{- end }}
   {{- range $key, $value := $svc.env }}
   {{ $key }}: {{ tpl (toString $value) $root | quote }}
   {{- end }}

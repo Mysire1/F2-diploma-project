@@ -10,6 +10,10 @@ x-java-service: &java-service
     - no-new-privileges:true
   restart: unless-stopped
 
+x-otel-env: &otel-env
+  OTEL_EXPORT_ENABLED: "true"
+  OTEL_COLLECTOR_URL: http://otel-collector:4318
+
 x-keycloak-env: &keycloak-env
   KEYCLOAK_ISSUER: http://localhost:${KEYCLOAK_PORT:-8180}/realms/crowdinvest
   KEYCLOAK_REALM_URL: http://keycloak:8180/realms/crowdinvest
@@ -190,6 +194,7 @@ services:
       args:
         JAR: deploy/psp-stub/build/libs/psp-stub-0.1.0.jar
     environment:
+      <<: *otel-env
       SERVER_PORT: 8090
       PSP_PUBLIC_URL: ${PSP_PUBLIC_URL:-http://localhost:8090}
       PSP_API_KEY: ${PSP_API_KEY:-change-me-psp-key}
@@ -212,7 +217,7 @@ services:
       args:
         JAR: src/ledger-service/build/libs/ledger-service-0.1.0.jar
     environment:
-      <<: *keycloak-env
+      <<: [*keycloak-env, *otel-env]
       SERVER_PORT: 8081
       LEDGER_DB_HOST: ledger-db
       LEDGER_DB_PORT: 5432
@@ -244,7 +249,7 @@ services:
       args:
         JAR: src/campaign-service/build/libs/campaign-service-0.1.0.jar
     environment:
-      <<: *keycloak-env
+      <<: [*keycloak-env, *otel-env]
       SERVER_PORT: 8082
       CAMPAIGN_DB_HOST: campaign-db
       CAMPAIGN_DB_PORT: 5432
@@ -276,7 +281,7 @@ services:
       args:
         JAR: src/matching-engine/build/libs/matching-engine-0.1.0.jar
     environment:
-      <<: *keycloak-env
+      <<: [*keycloak-env, *otel-env]
       SERVER_PORT: 8080
       MATCHING_DB_HOST: matching-db
       MATCHING_DB_PORT: 5432
@@ -306,7 +311,7 @@ services:
       args:
         JAR: src/scoring-service/build/libs/scoring-service-0.1.0.jar
     environment:
-      <<: *keycloak-env
+      <<: [*keycloak-env, *otel-env]
       SERVER_PORT: 8083
       SCORING_DB_HOST: scoring-db
       SCORING_DB_PORT: 5432
@@ -333,7 +338,7 @@ services:
       args:
         JAR: src/portfolio-service/build/libs/portfolio-service-0.1.0.jar
     environment:
-      <<: *keycloak-env
+      <<: [*keycloak-env, *otel-env]
       SERVER_PORT: 8084
       PORTFOLIO_DB_HOST: portfolio-db
       PORTFOLIO_DB_PORT: 5432
@@ -360,7 +365,7 @@ services:
       args:
         JAR: src/distribution-service/build/libs/distribution-service-0.1.0.jar
     environment:
-      <<: *keycloak-env
+      <<: [*keycloak-env, *otel-env]
       SERVER_PORT: 8085
       DISTRIBUTION_DB_HOST: distribution-db
       DISTRIBUTION_DB_PORT: 5432
@@ -391,7 +396,7 @@ services:
       args:
         JAR: src/notification-service/build/libs/notification-service-0.1.0.jar
     environment:
-      <<: *keycloak-env
+      <<: [*keycloak-env, *otel-env]
       SERVER_PORT: 8086
       KAFKA_BOOTSTRAP_SERVERS: kafka:19092
       SMTP_HOST: mailpit
@@ -416,7 +421,7 @@ services:
       args:
         JAR: src/api-gateway/build/libs/api-gateway-0.1.0.jar
     environment:
-      <<: *keycloak-env
+      <<: [*keycloak-env, *otel-env]
       SERVER_PORT: 8000
       REDIS_HOST: redis
       REDIS_PORT: 6379
@@ -455,6 +460,54 @@ services:
       - "127.0.0.1:${WEB_UI_PORT:-5173}:8080"
     depends_on:
       api-gateway: {condition: service_healthy}
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.167.0
+    command: ["--config=/etc/otelcol/config.yaml"]
+    volumes:
+      - ./observability/otel-collector.yaml:/etc/otelcol/config.yaml:ro
+    ports:
+      - "127.0.0.1:4318:4318"
+
+  jaeger:
+    image: jaegertracing/jaeger:2.23.0
+    ports:
+      - "127.0.0.1:${JAEGER_UI_PORT:-16686}:16686"
+
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.retention.time=7d"]
+    volumes:
+      - ./observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./observability/alerts.yml:/etc/prometheus/alerts.yml:ro
+    ports:
+      - "127.0.0.1:${PROMETHEUS_PORT:-9090}:9090"
+
+  alertmanager:
+    image: prom/alertmanager:v0.35.1
+    command: ["--config.file=/etc/alertmanager/alertmanager.yml"]
+    volumes:
+      - ./observability/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+    ports:
+      - "127.0.0.1:${ALERTMANAGER_PORT:-9093}:9093"
+
+  loki:
+    image: grafana/loki:3.6.24
+    command: ["-config.file=/etc/loki/loki.yaml"]
+    volumes:
+      - ./observability/loki.yaml:/etc/loki/loki.yaml:ro
+
+  grafana:
+    image: grafana/grafana:13.4.1
+    environment:
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-change-me}
+    volumes:
+      - ./observability/grafana/datasources:/etc/grafana/provisioning/datasources:ro
+      - ./observability/grafana/dashboards:/etc/grafana/provisioning/dashboards:ro
+    ports:
+      - "127.0.0.1:${GRAFANA_PORT:-3000}:3000"
 
 volumes:
   kafka-data:

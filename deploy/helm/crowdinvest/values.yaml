@@ -41,6 +41,9 @@ javaResources:
     cpu: "1"
     memory: 768Mi
 
+observability:
+  collectorUrl: ""
+
 autoscaling:
   minReplicas: 2
   maxReplicas: 5
