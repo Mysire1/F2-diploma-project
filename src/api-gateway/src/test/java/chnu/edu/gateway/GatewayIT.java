@@ -209,7 +209,7 @@ class GatewayIT {
     void limitsOrderRate() {
         String token = TestSupport.token(UUID.randomUUID().toString());
 
-        List<Integer> statuses = statuses(40, 1, HttpMethod.POST, "/api/v1/instruments/" + ID + "/orders", token);
+        List<Integer> statuses = statuses(40, 40, HttpMethod.POST, "/api/v1/instruments/" + ID + "/orders", token);
 
         assertThat(statuses).contains(200, 429);
         assertThat(statuses.stream().filter(s -> s == 200).count()).isLessThanOrEqualTo(30);
@@ -237,10 +237,7 @@ class GatewayIT {
     @Test
     @DisplayName("SRS-NFR-SEC-04: unauthenticated webhook traffic is limited to 10 req/s per IP")
     void limitsUnauthenticatedRateByIp() {
-        List<Integer> statuses = Flux.range(0, 25)
-                .map(i -> client.post().uri("/api/v1/webhooks/payments").contentType(MediaType.APPLICATION_JSON)
-                        .bodyValue("{}").exchange().returnResult(String.class).getStatus().value())
-                .collectList().block();
+        List<Integer> statuses = statuses(25, 25, HttpMethod.POST, "/api/v1/webhooks/payments", null);
 
         assertThat(statuses).contains(429);
         assertThat(statuses.stream().filter(s -> s == 200).count()).isLessThanOrEqualTo(15);
