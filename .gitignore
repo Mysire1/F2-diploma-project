@@ -37,6 +37,7 @@ bin/
 
 ### Node ###
 node_modules/
+src/web-ui/dist/
 
 ### macOS ###
 .DS_Store

@@ -100,4 +100,4 @@ matching:
     issuer: ${KEYCLOAK_ISSUER:http://localhost:8180/realms/crowdinvest}
     audience: ${JWT_AUDIENCE:matching-engine}
     public-key-location: ${JWT_PUBLIC_KEY_LOCATION:}
-    allowed-origin: ${WEB_UI_ORIGIN:https://app.crowdinvest.local}
+    allowed-origin: ${WEB_UI_ORIGIN:https://app.crowdinvest.local,http://localhost:5173}
