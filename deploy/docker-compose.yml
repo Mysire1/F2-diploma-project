@@ -1,5 +1,19 @@
 name: ${COMPOSE_PROJECT_NAME:-crowdinvest}
 
+x-java-service: &java-service
+  read_only: true
+  tmpfs:
+    - /tmp
+  cpus: 1
+  mem_limit: 768m
+  security_opt:
+    - no-new-privileges:true
+  restart: unless-stopped
+
+x-keycloak-env: &keycloak-env
+  KEYCLOAK_ISSUER: http://localhost:${KEYCLOAK_PORT:-8180}/realms/crowdinvest
+  KEYCLOAK_REALM_URL: http://keycloak:8180/realms/crowdinvest
+
 services:
   kafka:
     image: apache/kafka:4.4.0
@@ -146,7 +160,7 @@ services:
 
   keycloak:
     image: quay.io/keycloak/keycloak:26.8.4
-    command: ["start-dev", "--import-realm", "--http-port=8180"]
+    command: ["start-dev", "--import-realm", "--http-port=8180", "--health-enabled=true"]
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: ${KEYCLOAK_ADMIN_USER:-admin}
       KC_BOOTSTRAP_ADMIN_PASSWORD: ${KEYCLOAK_ADMIN_PASSWORD:-change-me}
@@ -161,6 +175,286 @@ services:
       - "127.0.0.1:${KEYCLOAK_PORT:-8180}:8180"
     volumes:
       - ./keycloak:/opt/keycloak/data/import:ro
+
+  keycloak-ready:
+    image: curlimages/curl:8.24.0
+    command: ["sh", "-c", "until curl -fsS http://keycloak:9000/health/ready; do sleep 2; done"]
+    depends_on:
+      - keycloak
+
+  psp-stub:
+    <<: *java-service
+    build:
+      context: ..
+      dockerfile: deploy/docker/service.Dockerfile
+      args:
+        JAR: deploy/psp-stub/build/libs/psp-stub-0.1.0.jar
+    environment:
+      SERVER_PORT: 8090
+      PSP_PUBLIC_URL: ${PSP_PUBLIC_URL:-http://localhost:8090}
+      PSP_API_KEY: ${PSP_API_KEY:-change-me-psp-key}
+      PSP_WEBHOOK_URL: http://api-gateway:8000/api/v1/webhooks/payments
+      PSP_WEBHOOK_SECRET: ${PSP_WEBHOOK_SECRET:-change-me-webhook-secret}
+    ports:
+      - "127.0.0.1:8090:8090"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8090/actuator/health/readiness"]
+      interval: 5s
+      timeout: 3s
+      retries: 36
+      start_period: 20s
+
+  ledger-service:
+    <<: *java-service
+    build:
+      context: ..
+      dockerfile: deploy/docker/service.Dockerfile
+      args:
+        JAR: src/ledger-service/build/libs/ledger-service-0.1.0.jar
+    environment:
+      <<: *keycloak-env
+      SERVER_PORT: 8081
+      LEDGER_DB_HOST: ledger-db
+      LEDGER_DB_PORT: 5432
+      LEDGER_DB_NAME: ${LEDGER_DB_NAME:-ledger}
+      LEDGER_DB_USER: ${LEDGER_DB_USER:-ledger}
+      LEDGER_DB_PASSWORD: ${LEDGER_DB_PASSWORD:-change-me}
+      LEDGER_DB_APP_USER: ${LEDGER_DB_APP_USER:-ledger_app}
+      LEDGER_DB_APP_PASSWORD: ${LEDGER_DB_APP_PASSWORD:-change-me-app}
+      KAFKA_BOOTSTRAP_SERVERS: kafka:19092
+      PSP_BASE_URL: http://psp-stub:8090
+      PSP_API_KEY: ${PSP_API_KEY:-change-me-psp-key}
+      PSP_WEBHOOK_SECRET: ${PSP_WEBHOOK_SECRET:-change-me-webhook-secret}
+    depends_on:
+      ledger-db: {condition: service_healthy}
+      kafka: {condition: service_healthy}
+      keycloak-ready: {condition: service_completed_successfully}
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8081/actuator/health/readiness"]
+      interval: 5s
+      timeout: 3s
+      retries: 36
+      start_period: 20s
+
+  campaign-service:
+    <<: *java-service
+    build:
+      context: ..
+      dockerfile: deploy/docker/service.Dockerfile
+      args:
+        JAR: src/campaign-service/build/libs/campaign-service-0.1.0.jar
+    environment:
+      <<: *keycloak-env
+      SERVER_PORT: 8082
+      CAMPAIGN_DB_HOST: campaign-db
+      CAMPAIGN_DB_PORT: 5432
+      CAMPAIGN_DB_NAME: ${CAMPAIGN_DB_NAME:-campaign}
+      CAMPAIGN_DB_USER: ${CAMPAIGN_DB_USER:-campaign}
+      CAMPAIGN_DB_PASSWORD: ${CAMPAIGN_DB_PASSWORD:-change-me}
+      CAMPAIGN_DB_APP_USER: ${CAMPAIGN_DB_APP_USER:-campaign_app}
+      CAMPAIGN_DB_APP_PASSWORD: ${CAMPAIGN_DB_APP_PASSWORD:-change-me-app}
+      KAFKA_BOOTSTRAP_SERVERS: kafka:19092
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+    depends_on:
+      campaign-db: {condition: service_healthy}
+      kafka: {condition: service_healthy}
+      redis: {condition: service_healthy}
+      keycloak-ready: {condition: service_completed_successfully}
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8082/actuator/health/readiness"]
+      interval: 5s
+      timeout: 3s
+      retries: 36
+      start_period: 20s
+
+  matching-engine:
+    <<: *java-service
+    build:
+      context: ..
+      dockerfile: deploy/docker/service.Dockerfile
+      args:
+        JAR: src/matching-engine/build/libs/matching-engine-0.1.0.jar
+    environment:
+      <<: *keycloak-env
+      SERVER_PORT: 8080
+      MATCHING_DB_HOST: matching-db
+      MATCHING_DB_PORT: 5432
+      MATCHING_DB_NAME: ${MATCHING_DB_NAME:-matching}
+      MATCHING_DB_USER: ${MATCHING_DB_USER:-matching}
+      MATCHING_DB_PASSWORD: ${MATCHING_DB_PASSWORD:-change-me}
+      KAFKA_BOOTSTRAP_SERVERS: kafka:19092
+      LEDGER_BASE_URL: http://ledger-service:8081
+      MATCHING_CLIENT_SECRET: ${MATCHING_CLIENT_SECRET:-change-me}
+      WEB_UI_ORIGIN: http://localhost:${WEB_UI_PORT:-5173}
+    depends_on:
+      matching-db: {condition: service_healthy}
+      kafka: {condition: service_healthy}
+      ledger-service: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/actuator/health/readiness"]
+      interval: 5s
+      timeout: 3s
+      retries: 36
+      start_period: 20s
+
+  scoring-service:
+    <<: *java-service
+    build:
+      context: ..
+      dockerfile: deploy/docker/service.Dockerfile
+      args:
+        JAR: src/scoring-service/build/libs/scoring-service-0.1.0.jar
+    environment:
+      <<: *keycloak-env
+      SERVER_PORT: 8083
+      SCORING_DB_HOST: scoring-db
+      SCORING_DB_PORT: 5432
+      SCORING_DB_NAME: ${SCORING_DB_NAME:-scoring}
+      SCORING_DB_USER: ${SCORING_DB_USER:-scoring}
+      SCORING_DB_PASSWORD: ${SCORING_DB_PASSWORD:-change-me}
+      KAFKA_BOOTSTRAP_SERVERS: kafka:19092
+    depends_on:
+      scoring-db: {condition: service_healthy}
+      kafka: {condition: service_healthy}
+      keycloak-ready: {condition: service_completed_successfully}
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8083/actuator/health/readiness"]
+      interval: 5s
+      timeout: 3s
+      retries: 36
+      start_period: 20s
+
+  portfolio-service:
+    <<: *java-service
+    build:
+      context: ..
+      dockerfile: deploy/docker/service.Dockerfile
+      args:
+        JAR: src/portfolio-service/build/libs/portfolio-service-0.1.0.jar
+    environment:
+      <<: *keycloak-env
+      SERVER_PORT: 8084
+      PORTFOLIO_DB_HOST: portfolio-db
+      PORTFOLIO_DB_PORT: 5432
+      PORTFOLIO_DB_NAME: ${PORTFOLIO_DB_NAME:-portfolio}
+      PORTFOLIO_DB_USER: ${PORTFOLIO_DB_USER:-portfolio}
+      PORTFOLIO_DB_PASSWORD: ${PORTFOLIO_DB_PASSWORD:-change-me}
+      SCORING_BASE_URL: http://scoring-service:8083
+      PORTFOLIO_CLIENT_SECRET: ${PORTFOLIO_CLIENT_SECRET:-change-me}
+    depends_on:
+      portfolio-db: {condition: service_healthy}
+      keycloak-ready: {condition: service_completed_successfully}
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8084/actuator/health/readiness"]
+      interval: 5s
+      timeout: 3s
+      retries: 36
+      start_period: 20s
+
+  distribution-service:
+    <<: *java-service
+    build:
+      context: ..
+      dockerfile: deploy/docker/service.Dockerfile
+      args:
+        JAR: src/distribution-service/build/libs/distribution-service-0.1.0.jar
+    environment:
+      <<: *keycloak-env
+      SERVER_PORT: 8085
+      DISTRIBUTION_DB_HOST: distribution-db
+      DISTRIBUTION_DB_PORT: 5432
+      DISTRIBUTION_DB_NAME: ${DISTRIBUTION_DB_NAME:-distribution}
+      DISTRIBUTION_DB_USER: ${DISTRIBUTION_DB_USER:-distribution}
+      DISTRIBUTION_DB_PASSWORD: ${DISTRIBUTION_DB_PASSWORD:-change-me}
+      KAFKA_BOOTSTRAP_SERVERS: kafka:19092
+      LEDGER_BASE_URL: http://ledger-service:8081
+      PSP_BASE_URL: http://psp-stub:8090
+      PSP_API_KEY: ${PSP_API_KEY:-change-me-psp-key}
+      DISTRIBUTION_CLIENT_SECRET: ${DISTRIBUTION_CLIENT_SECRET:-change-me}
+    depends_on:
+      distribution-db: {condition: service_healthy}
+      kafka: {condition: service_healthy}
+      keycloak-ready: {condition: service_completed_successfully}
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8085/actuator/health/readiness"]
+      interval: 5s
+      timeout: 3s
+      retries: 36
+      start_period: 20s
+
+  notification-service:
+    <<: *java-service
+    build:
+      context: ..
+      dockerfile: deploy/docker/service.Dockerfile
+      args:
+        JAR: src/notification-service/build/libs/notification-service-0.1.0.jar
+    environment:
+      <<: *keycloak-env
+      SERVER_PORT: 8086
+      KAFKA_BOOTSTRAP_SERVERS: kafka:19092
+      SMTP_HOST: mailpit
+      SMTP_PORT: 1025
+      KEYCLOAK_ADMIN_REALM_URL: http://keycloak:8180/admin/realms/crowdinvest
+      NOTIFICATION_CLIENT_SECRET: ${NOTIFICATION_CLIENT_SECRET:-change-me}
+    depends_on:
+      kafka: {condition: service_healthy}
+      keycloak-ready: {condition: service_completed_successfully}
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8086/actuator/health/readiness"]
+      interval: 5s
+      timeout: 3s
+      retries: 36
+      start_period: 20s
+
+  api-gateway:
+    <<: *java-service
+    build:
+      context: ..
+      dockerfile: deploy/docker/service.Dockerfile
+      args:
+        JAR: src/api-gateway/build/libs/api-gateway-0.1.0.jar
+    environment:
+      <<: *keycloak-env
+      SERVER_PORT: 8000
+      REDIS_HOST: redis
+      REDIS_PORT: 6379
+      CAMPAIGN_SERVICE_URL: http://campaign-service:8082
+      MATCHING_ENGINE_URL: http://matching-engine:8080
+      MATCHING_ENGINE_WS_URL: ws://matching-engine:8080
+      SCORING_SERVICE_URL: http://scoring-service:8083
+      PORTFOLIO_SERVICE_URL: http://portfolio-service:8084
+      DISTRIBUTION_SERVICE_URL: http://distribution-service:8085
+      LEDGER_SERVICE_URL: http://ledger-service:8081
+      WEB_UI_ORIGINS: http://localhost:${WEB_UI_PORT:-5173}
+    ports:
+      - "127.0.0.1:${GATEWAY_PORT:-8000}:8000"
+    depends_on:
+      redis: {condition: service_healthy}
+      keycloak-ready: {condition: service_completed_successfully}
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8000/actuator/health/readiness"]
+      interval: 5s
+      timeout: 3s
+      retries: 36
+      start_period: 20s
+
+  web-ui:
+    build:
+      context: ..
+      dockerfile: deploy/docker/web-ui.Dockerfile
+    read_only: true
+    tmpfs:
+      - /tmp
+    cpus: 0.5
+    mem_limit: 64m
+    security_opt:
+      - no-new-privileges:true
+    ports:
+      - "127.0.0.1:${WEB_UI_PORT:-5173}:8080"
+    depends_on:
+      api-gateway: {condition: service_healthy}
 
 volumes:
   kafka-data:
