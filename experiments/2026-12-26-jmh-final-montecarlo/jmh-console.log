@@ -1,0 +1,221 @@
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.7.1/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+> Task :common:compileJava
+> Task :common:processResources NO-SOURCE
+> Task :common:classes
+> Task :common:jar
+> Task :common:compileTestFixturesJava
+> Task :common:processTestFixturesResources NO-SOURCE
+> Task :common:testFixturesClasses
+> Task :common:testFixturesJar
+> Task :observability:compileJava
+> Task :observability:processResources
+> Task :observability:classes
+> Task :observability:jar
+> Task :scoring-service:compileJava
+> Task :scoring-service:processResources
+> Task :scoring-service:classes
+
+> Task :scoring-service:compileTestJava
+
+> Task :scoring-service:processTestResources NO-SOURCE
+> Task :scoring-service:testClasses
+> Task :scoring-service:compileJmhJava
+> Task :scoring-service:processJmhResources NO-SOURCE
+> Task :scoring-service:jmhClasses
+> Task :scoring-service:jmhRunBytecodeGenerator
+> Task :scoring-service:jmhCompileGeneratedClasses
+> Task :scoring-service:jmhJar
+
+> Task :scoring-service:jmh
+# JMH version: 1.37
+# VM version: JDK 21.0.9, OpenJDK 64-Bit Server VM, 21.0.9
+# VM invoker: /opt/homebrew/Cellar/openjdk@21/21.0.9/libexec/openjdk.jdk/Contents/Home/bin/java
+# VM options: -Xms512m -Xmx512m
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 3 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Sampling time
+# Benchmark: chnu.edu.scoring.domain.MonteCarloBenchmark.simulateCampaign
+
+# Run progress: 0.00% complete, ETA 00:00:32
+# Fork: 1 of 2
+# Warmup Iteration   1: 0.433 ±(99.9%) 0.004 ms/op
+# Warmup Iteration   2: 0.466 ±(99.9%) 0.004 ms/op
+# Warmup Iteration   3: 0.450 ±(99.9%) 0.002 ms/op
+Iteration   1: 0.455 ±(99.9%) 0.001 ms/op
+                 p0.00:   0.412 ms/op
+                 p0.50:   0.451 ms/op
+                 p0.90:   0.481 ms/op
+                 p0.95:   0.489 ms/op
+                 p0.99:   0.514 ms/op
+                 p0.999:  0.670 ms/op
+                 p0.9999: 1.264 ms/op
+                 p1.00:   1.264 ms/op
+
+Iteration   2: 0.434 ±(99.9%) 0.001 ms/op
+                 p0.00:   0.400 ms/op
+                 p0.50:   0.433 ms/op
+                 p0.90:   0.447 ms/op
+                 p0.95:   0.452 ms/op
+                 p0.99:   0.461 ms/op
+                 p0.999:  0.484 ms/op
+                 p0.9999: 0.973 ms/op
+                 p1.00:   0.973 ms/op
+
+Iteration   3: 0.424 ±(99.9%) 0.001 ms/op
+                 p0.00:   0.399 ms/op
+                 p0.50:   0.423 ms/op
+                 p0.90:   0.437 ms/op
+                 p0.95:   0.442 ms/op
+                 p0.99:   0.452 ms/op
+                 p0.999:  0.469 ms/op
+                 p0.9999: 0.949 ms/op
+                 p1.00:   0.949 ms/op
+
+Iteration   4: 0.425 ±(99.9%) 0.001 ms/op
+                 p0.00:   0.397 ms/op
+                 p0.50:   0.424 ms/op
+                 p0.90:   0.438 ms/op
+                 p0.95:   0.443 ms/op
+                 p0.99:   0.455 ms/op
+                 p0.999:  0.481 ms/op
+                 p0.9999: 0.963 ms/op
+                 p1.00:   0.963 ms/op
+
+Iteration   5: 0.424 ±(99.9%) 0.001 ms/op
+                 p0.00:   0.398 ms/op
+                 p0.50:   0.423 ms/op
+                 p0.90:   0.437 ms/op
+                 p0.95:   0.442 ms/op
+                 p0.99:   0.453 ms/op
+                 p0.999:  0.470 ms/op
+                 p0.9999: 0.954 ms/op
+                 p1.00:   0.954 ms/op
+
+
+# Run progress: 50.00% complete, ETA 00:00:16
+# Fork: 2 of 2
+# Warmup Iteration   1: 0.430 ±(99.9%) 0.003 ms/op
+# Warmup Iteration   2: 0.424 ±(99.9%) 0.001 ms/op
+# Warmup Iteration   3: 0.421 ±(99.9%) 0.001 ms/op
+Iteration   1: 0.422 ±(99.9%) 0.001 ms/op
+                 p0.00:   0.392 ms/op
+                 p0.50:   0.421 ms/op
+                 p0.90:   0.435 ms/op
+                 p0.95:   0.440 ms/op
+                 p0.99:   0.451 ms/op
+                 p0.999:  0.473 ms/op
+                 p0.9999: 0.925 ms/op
+                 p1.00:   0.925 ms/op
+
+Iteration   2: 0.421 ±(99.9%) 0.001 ms/op
+                 p0.00:   0.395 ms/op
+                 p0.50:   0.420 ms/op
+                 p0.90:   0.434 ms/op
+                 p0.95:   0.439 ms/op
+                 p0.99:   0.449 ms/op
+                 p0.999:  0.465 ms/op
+                 p0.9999: 0.996 ms/op
+                 p1.00:   0.996 ms/op
+
+Iteration   3: 0.422 ±(99.9%) 0.001 ms/op
+                 p0.00:   0.383 ms/op
+                 p0.50:   0.421 ms/op
+                 p0.90:   0.435 ms/op
+                 p0.95:   0.440 ms/op
+                 p0.99:   0.451 ms/op
+                 p0.999:  0.520 ms/op
+                 p0.9999: 0.941 ms/op
+                 p1.00:   0.941 ms/op
+
+Iteration   4: 0.426 ±(99.9%) 0.003 ms/op
+                 p0.00:   0.396 ms/op
+                 p0.50:   0.423 ms/op
+                 p0.90:   0.438 ms/op
+                 p0.95:   0.444 ms/op
+                 p0.99:   0.479 ms/op
+                 p0.999:  1.034 ms/op
+                 p0.9999: 3.375 ms/op
+                 p1.00:   3.375 ms/op
+
+Iteration   5: 0.422 ±(99.9%) 0.001 ms/op
+                 p0.00:   0.395 ms/op
+                 p0.50:   0.421 ms/op
+                 p0.90:   0.435 ms/op
+                 p0.95:   0.439 ms/op
+                 p0.99:   0.452 ms/op
+                 p0.999:  0.502 ms/op
+                 p0.9999: 0.930 ms/op
+                 p1.00:   0.930 ms/op
+
+
+
+Result "chnu.edu.scoring.domain.MonteCarloBenchmark.simulateCampaign":
+  N = 46932
+  mean =      0.427 ±(99.9%) 0.001 ms/op
+
+  Histogram, ms/op:
+    [0.000, 0.250) = 0 
+    [0.250, 0.500) = 46782 
+    [0.500, 0.750) = 130 
+    [0.750, 1.000) = 14 
+    [1.000, 1.250) = 1 
+    [1.250, 1.500) = 2 
+    [1.500, 1.750) = 2 
+    [1.750, 2.000) = 0 
+    [2.000, 2.250) = 0 
+    [2.250, 2.500) = 0 
+    [2.500, 2.750) = 0 
+    [2.750, 3.000) = 0 
+    [3.000, 3.250) = 0 
+    [3.250, 3.500) = 1 
+    [3.500, 3.750) = 0 
+
+  Percentiles, ms/op:
+      p(0.0000) =      0.383 ms/op
+     p(50.0000) =      0.424 ms/op
+     p(90.0000) =      0.444 ms/op
+     p(95.0000) =      0.454 ms/op
+     p(99.0000) =      0.482 ms/op
+     p(99.9000) =      0.566 ms/op
+     p(99.9900) =      1.264 ms/op
+     p(99.9990) =      3.375 ms/op
+     p(99.9999) =      3.375 ms/op
+    p(100.0000) =      3.375 ms/op
+
+
+# Run complete. Total time: 00:00:32
+
+REMEMBER: The numbers below are just data. To gain reusable insights, you need to follow up on
+why the numbers are the way they are. Use profilers (see -prof, -lprof), design factorial
+experiments, perform baseline and negative tests that provide experimental control, make sure
+the benchmarking environment is safe on JVM/OS/HW level, ask for reviews from the domain experts.
+Do not assume the numbers tell you what you want them to tell.
+
+NOTE: Current JVM experimentally supports Compiler Blackholes, and they are in use. Please exercise
+extra caution when trusting the results, look into the generated code to check the benchmark still
+works, and factor in a small probability of new VM bugs. Additionally, while comparisons between
+different JVMs are already problematic, the performance difference caused by different Blackhole
+modes can be very significant. Please make sure you use the consistent Blackhole mode for comparisons.
+
+Benchmark                                       Mode    Cnt  Score    Error  Units
+MonteCarloBenchmark.simulateCampaign          sample  46932  0.427 ±  0.001  ms/op
+MonteCarloBenchmark.simulateCampaign:p0.00    sample         0.383           ms/op
+MonteCarloBenchmark.simulateCampaign:p0.50    sample         0.424           ms/op
+MonteCarloBenchmark.simulateCampaign:p0.90    sample         0.444           ms/op
+MonteCarloBenchmark.simulateCampaign:p0.95    sample         0.454           ms/op
+MonteCarloBenchmark.simulateCampaign:p0.99    sample         0.482           ms/op
+MonteCarloBenchmark.simulateCampaign:p0.999   sample         0.566           ms/op
+MonteCarloBenchmark.simulateCampaign:p0.9999  sample         1.264           ms/op
+MonteCarloBenchmark.simulateCampaign:p1.00    sample         3.375           ms/op
+
+Benchmark result is saved to /Users/kostiantynsmozhevskykh/IdeaProjects/F2-diploma-project/src/scoring-service/build/results/jmh/results.json
+
+[Incubating] Problems report is available at: file:///Users/kostiantynsmozhevskykh/IdeaProjects/F2-diploma-project/build/reports/problems/problems-report.html
+
+BUILD SUCCESSFUL in 47s
+15 actionable tasks: 15 executed
+Consider enabling configuration cache to speed up this build: https://docs.gradle.org/9.7.1/userguide/configuration_cache_enabling.html
