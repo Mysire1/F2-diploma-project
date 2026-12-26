@@ -1,0 +1,13 @@
+module,lines_covered,lines_total,line_percent,domain_covered,domain_total,domain_percent
+psp-stub,201,230,87.4,0,0,
+api-gateway,176,219,80.4,0,0,
+campaign-service,796,852,93.4,139,139,100.0
+common,78,80,97.5,0,0,
+distribution-service,474,519,91.3,80,82,97.6
+ledger-service,967,1042,92.8,246,248,99.2
+matching-core,240,240,100.0,240,240,100.0
+matching-engine,664,717,92.6,0,0,
+notification-service,141,147,95.9,17,17,100.0
+observability,31,47,66.0,0,0,
+portfolio-service,289,307,94.1,98,98,100.0
+scoring-service,411,433,94.9,132,132,100.0

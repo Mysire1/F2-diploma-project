@@ -50,3 +50,6 @@ HELP.md
 ### Load tests ###
 loadtest/seed.json
 loadtest/.venv/
+
+### SonarQube ###
+.sonar/
