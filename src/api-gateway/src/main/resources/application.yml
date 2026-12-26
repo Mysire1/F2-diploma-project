@@ -1,0 +1,168 @@
+spring:
+  application:
+    name: api-gateway
+  reactor:
+    context-propagation: auto
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      timeout: 2s
+  cloud:
+    gateway:
+      server:
+        webflux:
+          httpclient:
+            connect-timeout: 2000
+            response-timeout: 30s
+          default-filters:
+            - name: RequestSize
+              args:
+                maxSize: 16KB
+          routes:
+            - id: campaign
+              uri: ${CAMPAIGN_SERVICE_URL:http://localhost:8082}
+              predicates:
+                - Path=/api/v1/campaigns,/api/v1/campaigns/{campaignId},/api/v1/campaigns/{campaignId}/transitions,/api/v1/campaigns/{campaignId}/investments,/api/v1/investments,/api/v1/investments/{investmentId},/api/v1/campaigns/{campaignId}/stages/{stageId}/decision,/api/v1/campaigns/{campaignId}/stages/{stageId}/submission
+              filters:
+                - name: RequestRateLimiter
+                  args:
+                    key-resolver: "#{@userKeyResolver}"
+                    redis-rate-limiter.replenishRate: 100
+                    redis-rate-limiter.burstCapacity: 200
+            - id: matching-place-order
+              uri: ${MATCHING_ENGINE_URL:http://localhost:8080}
+              predicates:
+                - Path=/api/v1/instruments/{instrumentId}/orders
+                - Method=POST
+              filters:
+                - name: RequestRateLimiter
+                  args:
+                    key-resolver: "#{@orderKeyResolver}"
+                    redis-rate-limiter.replenishRate: 20
+                    redis-rate-limiter.burstCapacity: 20
+            - id: matching-cancel-order
+              uri: ${MATCHING_ENGINE_URL:http://localhost:8080}
+              predicates:
+                - Path=/api/v1/instruments/{instrumentId}/orders/{orderId}
+                - Method=DELETE
+              filters:
+                - name: RequestRateLimiter
+                  args:
+                    key-resolver: "#{@userKeyResolver}"
+                    redis-rate-limiter.replenishRate: 100
+                    redis-rate-limiter.burstCapacity: 200
+            - id: matching-executions
+              uri: ${MATCHING_ENGINE_WS_URL:ws://localhost:8080}
+              predicates:
+                - Path=/ws/v1/instruments/{instrumentId}/executions
+              filters:
+                - name: RequestRateLimiter
+                  args:
+                    key-resolver: "#{@userKeyResolver}"
+                    redis-rate-limiter.replenishRate: 100
+                    redis-rate-limiter.burstCapacity: 200
+            - id: scoring
+              uri: ${SCORING_SERVICE_URL:http://localhost:8083}
+              predicates:
+                - Path=/api/v1/campaigns/{campaignId}/scoring-profile,/api/v1/campaigns/{campaignId}/assessment
+              filters:
+                - name: RequestRateLimiter
+                  args:
+                    key-resolver: "#{@userKeyResolver}"
+                    redis-rate-limiter.replenishRate: 100
+                    redis-rate-limiter.burstCapacity: 200
+            - id: portfolio
+              uri: ${PORTFOLIO_SERVICE_URL:http://localhost:8084}
+              predicates:
+                - Path=/api/v1/risk-questionnaire,/api/v1/risk-profile,/api/v1/portfolio-proposals
+              filters:
+                - name: RequestRateLimiter
+                  args:
+                    key-resolver: "#{@userKeyResolver}"
+                    redis-rate-limiter.replenishRate: 100
+                    redis-rate-limiter.burstCapacity: 200
+            - id: distribution
+              uri: ${DISTRIBUTION_SERVICE_URL:http://localhost:8085}
+              predicates:
+                - Path=/api/v1/campaigns/{campaignId}/distributions,/api/v1/distributions/{distributionId}
+              filters:
+                - name: RequestRateLimiter
+                  args:
+                    key-resolver: "#{@userKeyResolver}"
+                    redis-rate-limiter.replenishRate: 100
+                    redis-rate-limiter.burstCapacity: 200
+            - id: payment-webhooks
+              uri: ${LEDGER_SERVICE_URL:http://localhost:8081}
+              predicates:
+                - Path=/api/v1/webhooks/payments
+                - Method=POST
+              filters:
+                - name: RequestRateLimiter
+                  args:
+                    key-resolver: "#{@ipKeyResolver}"
+                    redis-rate-limiter.replenishRate: 10
+                    redis-rate-limiter.burstCapacity: 10
+
+server:
+  port: ${SERVER_PORT:8000}
+  error:
+    include-stacktrace: never
+    include-message: never
+
+management:
+  tracing:
+    sampling:
+      probability: 1.0
+    export:
+      enabled: ${OTEL_EXPORT_ENABLED:false}
+  logging:
+    export:
+      otlp:
+        enabled: ${OTEL_EXPORT_ENABLED:false}
+  opentelemetry:
+    tracing:
+      export:
+        otlp:
+          endpoint: ${OTEL_COLLECTOR_URL:http://localhost:4318}/v1/traces
+    logging:
+      export:
+        otlp:
+          endpoint: ${OTEL_COLLECTOR_URL:http://localhost:4318}/v1/logs
+  otlp:
+    metrics:
+      export:
+        enabled: ${OTEL_EXPORT_ENABLED:false}
+        url: ${OTEL_COLLECTOR_URL:http://localhost:4318}/v1/metrics
+        step: 15s
+        base-time-unit: seconds
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+logging:
+  structured:
+    format:
+      console: ecs
+
+gateway:
+  allowed-origins: ${WEB_UI_ORIGINS:https://app.crowdinvest.local,http://localhost:5173}
+  security:
+    issuer: ${KEYCLOAK_ISSUER:http://localhost:8180/realms/crowdinvest}
+    audience: ${JWT_AUDIENCE:api-gateway}
+    public-key-location: ${JWT_PUBLIC_KEY_LOCATION:}
+    jwk-set-uri: ${KEYCLOAK_REALM_URL:${KEYCLOAK_ISSUER:http://localhost:8180/realms/crowdinvest}}/protocol/openid-connect/certs
+
+observability:
+  logs:
+    otlp:
+      enabled: ${OTEL_EXPORT_ENABLED:false}

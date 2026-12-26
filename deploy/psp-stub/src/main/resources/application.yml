@@ -1,0 +1,77 @@
+spring:
+  application:
+    name: psp-stub
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: true
+    default-property-inclusion: non_null
+
+server:
+  port: ${SERVER_PORT:8090}
+  error:
+    include-stacktrace: never
+    include-message: never
+
+management:
+  tracing:
+    sampling:
+      probability: 1.0
+    export:
+      enabled: ${OTEL_EXPORT_ENABLED:false}
+  logging:
+    export:
+      otlp:
+        enabled: ${OTEL_EXPORT_ENABLED:false}
+  opentelemetry:
+    tracing:
+      export:
+        otlp:
+          endpoint: ${OTEL_COLLECTOR_URL:http://localhost:4318}/v1/traces
+    logging:
+      export:
+        otlp:
+          endpoint: ${OTEL_COLLECTOR_URL:http://localhost:4318}/v1/logs
+  otlp:
+    metrics:
+      export:
+        enabled: ${OTEL_EXPORT_ENABLED:false}
+        url: ${OTEL_COLLECTOR_URL:http://localhost:4318}/v1/metrics
+        step: 15s
+        base-time-unit: seconds
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+logging:
+  structured:
+    format:
+      console: ecs
+
+psp:
+  public-url: ${PSP_PUBLIC_URL:http://localhost:8090}
+  api-key: ${PSP_API_KEY:change-me-psp-key}
+  webhook:
+    url: ${PSP_WEBHOOK_URL:http://localhost:8081/api/v1/webhooks/payments}
+    secret: ${PSP_WEBHOOK_SECRET:change-me-webhook-secret}
+    max-attempts: ${PSP_WEBHOOK_MAX_ATTEMPTS:12}
+    initial-delay: ${PSP_WEBHOOK_INITIAL_DELAY:1s}
+    max-delay: ${PSP_WEBHOOK_MAX_DELAY:10s}
+  faults:
+    create-delay: ${PSP_FAULT_CREATE_DELAY:0s}
+    create-failure: ${PSP_FAULT_CREATE_FAILURE:false}
+    drop-webhooks: ${PSP_FAULT_DROP_WEBHOOKS:false}
+    ignore-cancel: ${PSP_FAULT_IGNORE_CANCEL:false}
+
+observability:
+  logs:
+    otlp:
+      enabled: ${OTEL_EXPORT_ENABLED:false}

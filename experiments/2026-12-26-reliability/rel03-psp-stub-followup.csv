@@ -1,0 +1,8 @@
+metric,value
+saga_deadline_utc,2026-12-26 00:50:01
+sagas_compensated,20
+investments_failed,20
+last_failed_update_utc,2026-12-26 00:50:02
+unbalanced_entries,0
+postings_sum,0
+balance_drift_accounts,0

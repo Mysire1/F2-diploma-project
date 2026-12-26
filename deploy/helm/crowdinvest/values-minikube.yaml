@@ -1,0 +1,27 @@
+image:
+  registry: ""
+  pullPolicy: Never
+
+publicUrls:
+  webUi: http://app.crowdinvest.local
+  keycloak: http://auth.crowdinvest.local
+  psp: http://psp.crowdinvest.local
+
+ingress:
+  enabled: true
+  sslRedirect: false
+
+javaResources:
+  requests:
+    cpu: 100m
+    memory: 320Mi
+  limits:
+    cpu: "1"
+    memory: 768Mi
+
+autoscaling:
+  minReplicas: 1
+  maxReplicas: 2
+
+webUi:
+  replicas: 1

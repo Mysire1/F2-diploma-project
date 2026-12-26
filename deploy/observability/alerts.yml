@@ -1,0 +1,58 @@
+groups:
+  - name: crowdinvest-slo
+    rules:
+      - alert: InvestmentLatencyP95High
+        expr: |
+          histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket{job="campaign-service", uri="/api/v1/campaigns/{campaignId}/investments", method="POST"}[5m]))) > 0.2
+        for: 5m
+        labels:
+          severity: warning
+          requirement: SRS-NFR-PERF-01
+        annotations:
+          summary: "p95 of POST /investments is above 200 ms for 5 minutes"
+      - alert: OrderLatencyP95High
+        expr: |
+          histogram_quantile(0.95, sum by (le) (rate(http_server_requests_seconds_bucket{job="matching-engine", uri="/api/v1/instruments/{instrumentId}/orders", method="POST"}[5m]))) > 0.1
+        for: 5m
+        labels:
+          severity: warning
+          requirement: SRS-NFR-PERF-04
+        annotations:
+          summary: "p95 of POST /orders is above 100 ms for 5 minutes"
+      - alert: KafkaConsumerLagHigh
+        expr: max by (job, client_id) (kafka_consumer_fetch_manager_records_lag_max) > 1000
+        for: 1m
+        labels:
+          severity: warning
+          requirement: SRS-NFR-OBS-02
+        annotations:
+          summary: "{{ $labels.job }} consumer {{ $labels.client_id }} lags {{ $value }} messages"
+      - alert: OutboxBacklogGrowing
+        expr: max by (job) (outbox_backlog) > 100
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.job }} has {{ $value }} unpublished outbox events"
+  - name: crowdinvest-security
+    rules:
+      - alert: ResourceEnumerationSuspected
+        expr: sum by (sub) (increase(gateway_security_denials_total[1m])) > 20
+        labels:
+          severity: critical
+        annotations:
+          summary: "More than 20 responses 403/404 on identifier endpoints for one user within 1 minute"
+      - alert: InvalidWebhookSignatures
+        expr: sum(increase(http_server_requests_seconds_count{job="ledger-service", uri="/api/v1/webhooks/payments", status="401"}[5m])) > 5
+        labels:
+          severity: critical
+        annotations:
+          summary: "More than 5 payment webhooks with an invalid signature within 5 minutes"
+  - name: crowdinvest-meta
+    rules:
+      - alert: Watchdog
+        expr: vector(1)
+        labels:
+          severity: none
+        annotations:
+          summary: "Always firing; proves that the alerting pipeline delivers notifications"

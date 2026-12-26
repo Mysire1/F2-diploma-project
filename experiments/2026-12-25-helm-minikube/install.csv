@@ -1,0 +1,5 @@
+step,run,seconds,result
+helm_install,1,0,exit 0
+all_pods_ready,1,32,15 of 15 pods Running and Ready; 0 restarts
+helm_install,2,1,exit 0
+all_pods_ready,2,32,15 of 15 pods Running and Ready; 0 restarts

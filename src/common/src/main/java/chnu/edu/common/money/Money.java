@@ -1,0 +1,45 @@
+package chnu.edu.common.money;
+
+public record Money(long amountMinor) implements Comparable<Money> {
+
+    public static Money ofMinor(long amountMinor) {
+        return new Money(amountMinor);
+    }
+
+    public Money plus(Money other) {
+        return ofMinor(Math.addExact(amountMinor, other.amountMinor));
+    }
+
+    public Money minus(Money other) {
+        return ofMinor(Math.subtractExact(amountMinor, other.amountMinor));
+    }
+
+    public Money times(long multiplier) {
+        return ofMinor(Math.multiplyExact(amountMinor, multiplier));
+    }
+
+    public Money negate() {
+        return ofMinor(Math.negateExact(amountMinor));
+    }
+
+    public boolean isZero() {
+        return amountMinor == 0;
+    }
+
+    public boolean isPositive() {
+        return amountMinor > 0;
+    }
+
+    public boolean isNegative() {
+        return amountMinor < 0;
+    }
+
+    public boolean isGreaterThanOrEqualTo(Money other) {
+        return amountMinor >= other.amountMinor;
+    }
+
+    @Override
+    public int compareTo(Money other) {
+        return Long.compare(amountMinor, other.amountMinor);
+    }
+}

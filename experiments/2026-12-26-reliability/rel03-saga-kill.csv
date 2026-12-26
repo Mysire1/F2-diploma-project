@@ -1,0 +1,6 @@
+service,investments,create_errors,confirmed,pending,confirmed_sum_minor,escrow_minor,downtime_seconds,convergence_after_restart_seconds,within_limit,unbalanced_entries,postings_sum,balance_drift_accounts
+campaign-service,40,0,40,0,4000000,4000000,0.42,11.37,True,0,0,0
+ledger-service,40,0,40,0,4000000,4000000,0.32,14.75,True,0,0,0
+psp-stub,40,0,20,20,2000000,2000000,0.38,,False,0,0,0
+api-gateway,40,0,40,0,4000000,4000000,0.41,14.95,True,0,0,0
+notification-service,40,0,40,0,4000000,4000000,0.33,6.47,True,0,0,0

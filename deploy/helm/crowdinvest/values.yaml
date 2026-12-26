@@ -1,0 +1,201 @@
+image:
+  registry: ghcr.io/mysire1
+  prefix: crowdinvest-
+  tag: latest
+  pullPolicy: IfNotPresent
+
+publicUrls:
+  webUi: https://app.crowdinvest.local
+  keycloak: https://auth.crowdinvest.local
+  psp: https://psp.crowdinvest.local
+
+ingress:
+  enabled: true
+  className: nginx
+  sslRedirect: true
+  tlsSecretName: crowdinvest-tls
+  hosts:
+    webUi: app.crowdinvest.local
+    keycloak: auth.crowdinvest.local
+    psp: psp.crowdinvest.local
+
+secrets:
+  existingSecret: ""
+  values:
+    MATCHING_CLIENT_SECRET: change-me
+    PORTFOLIO_CLIENT_SECRET: change-me
+    DISTRIBUTION_CLIENT_SECRET: change-me
+    NOTIFICATION_CLIENT_SECRET: change-me
+    PSP_API_KEY: change-me-psp-key
+    PSP_WEBHOOK_SECRET: change-me-webhook-secret
+    DB_PASSWORD: change-me
+    DB_APP_PASSWORD: change-me-app
+    KEYCLOAK_ADMIN_PASSWORD: change-me
+    DEMO_USER_PASSWORD: change-me-demo
+
+javaResources:
+  requests:
+    cpu: 250m
+    memory: 512Mi
+  limits:
+    cpu: "1"
+    memory: 768Mi
+
+observability:
+  collectorUrl: ""
+
+autoscaling:
+  minReplicas: 2
+  maxReplicas: 5
+  targetCPUUtilizationPercentage: 70
+
+services:
+  api-gateway:
+    port: 8000
+    stateless: true
+    env:
+      SERVER_PORT: "8000"
+      REDIS_HOST: "{{ .Release.Name }}-redis"
+      CAMPAIGN_SERVICE_URL: "http://{{ .Release.Name }}-campaign-service:8082"
+      MATCHING_ENGINE_URL: "http://{{ .Release.Name }}-matching-engine:8080"
+      MATCHING_ENGINE_WS_URL: "ws://{{ .Release.Name }}-matching-engine:8080"
+      SCORING_SERVICE_URL: "http://{{ .Release.Name }}-scoring-service:8083"
+      PORTFOLIO_SERVICE_URL: "http://{{ .Release.Name }}-portfolio-service:8084"
+      DISTRIBUTION_SERVICE_URL: "http://{{ .Release.Name }}-distribution-service:8085"
+      LEDGER_SERVICE_URL: "http://{{ .Release.Name }}-ledger-service:8081"
+      WEB_UI_ORIGINS: "{{ .Values.publicUrls.webUi }}"
+  campaign-service:
+    port: 8082
+    stateless: true
+    database: campaign
+    env:
+      SERVER_PORT: "8082"
+      CAMPAIGN_DB_HOST: "{{ .Release.Name }}-postgres"
+      CAMPAIGN_DB_PORT: "5432"
+      CAMPAIGN_DB_NAME: campaign
+      CAMPAIGN_DB_USER: campaign
+      CAMPAIGN_DB_APP_USER: campaign_app
+      KAFKA_BOOTSTRAP_SERVERS: "{{ .Release.Name }}-kafka:9092"
+      REDIS_HOST: "{{ .Release.Name }}-redis"
+    secretEnv:
+      CAMPAIGN_DB_PASSWORD: DB_PASSWORD
+      CAMPAIGN_DB_APP_PASSWORD: DB_APP_PASSWORD
+  ledger-service:
+    port: 8081
+    stateless: true
+    database: ledger
+    allowedFrom: [matching-engine, distribution-service, api-gateway]
+    env:
+      SERVER_PORT: "8081"
+      LEDGER_DB_HOST: "{{ .Release.Name }}-postgres"
+      LEDGER_DB_PORT: "5432"
+      LEDGER_DB_NAME: ledger
+      LEDGER_DB_USER: ledger
+      LEDGER_DB_APP_USER: ledger_app
+      KAFKA_BOOTSTRAP_SERVERS: "{{ .Release.Name }}-kafka:9092"
+      PSP_BASE_URL: "http://{{ .Release.Name }}-psp-stub:8090"
+    secretEnv:
+      LEDGER_DB_PASSWORD: DB_PASSWORD
+      LEDGER_DB_APP_PASSWORD: DB_APP_PASSWORD
+      PSP_API_KEY: PSP_API_KEY
+      PSP_WEBHOOK_SECRET: PSP_WEBHOOK_SECRET
+  matching-engine:
+    port: 8080
+    stateless: false
+    replicas: 1
+    database: matching
+    env:
+      SERVER_PORT: "8080"
+      MATCHING_DB_HOST: "{{ .Release.Name }}-postgres"
+      MATCHING_DB_PORT: "5432"
+      MATCHING_DB_NAME: matching
+      MATCHING_DB_USER: matching
+      KAFKA_BOOTSTRAP_SERVERS: "{{ .Release.Name }}-kafka:9092"
+      LEDGER_BASE_URL: "http://{{ .Release.Name }}-ledger-service:8081"
+      WEB_UI_ORIGIN: "{{ .Values.publicUrls.webUi }}"
+    secretEnv:
+      MATCHING_DB_PASSWORD: DB_PASSWORD
+      MATCHING_CLIENT_SECRET: MATCHING_CLIENT_SECRET
+  scoring-service:
+    port: 8083
+    stateless: true
+    database: scoring
+    allowedFrom: [api-gateway, portfolio-service]
+    env:
+      SERVER_PORT: "8083"
+      SCORING_DB_HOST: "{{ .Release.Name }}-postgres"
+      SCORING_DB_PORT: "5432"
+      SCORING_DB_NAME: scoring
+      SCORING_DB_USER: scoring
+      KAFKA_BOOTSTRAP_SERVERS: "{{ .Release.Name }}-kafka:9092"
+    secretEnv:
+      SCORING_DB_PASSWORD: DB_PASSWORD
+  portfolio-service:
+    port: 8084
+    stateless: true
+    database: portfolio
+    env:
+      SERVER_PORT: "8084"
+      PORTFOLIO_DB_HOST: "{{ .Release.Name }}-postgres"
+      PORTFOLIO_DB_PORT: "5432"
+      PORTFOLIO_DB_NAME: portfolio
+      PORTFOLIO_DB_USER: portfolio
+      SCORING_BASE_URL: "http://{{ .Release.Name }}-scoring-service:8083"
+    secretEnv:
+      PORTFOLIO_DB_PASSWORD: DB_PASSWORD
+      PORTFOLIO_CLIENT_SECRET: PORTFOLIO_CLIENT_SECRET
+  distribution-service:
+    port: 8085
+    stateless: true
+    database: distribution
+    env:
+      SERVER_PORT: "8085"
+      DISTRIBUTION_DB_HOST: "{{ .Release.Name }}-postgres"
+      DISTRIBUTION_DB_PORT: "5432"
+      DISTRIBUTION_DB_NAME: distribution
+      DISTRIBUTION_DB_USER: distribution
+      KAFKA_BOOTSTRAP_SERVERS: "{{ .Release.Name }}-kafka:9092"
+      LEDGER_BASE_URL: "http://{{ .Release.Name }}-ledger-service:8081"
+      PSP_BASE_URL: "http://{{ .Release.Name }}-psp-stub:8090"
+    secretEnv:
+      DISTRIBUTION_DB_PASSWORD: DB_PASSWORD
+      DISTRIBUTION_CLIENT_SECRET: DISTRIBUTION_CLIENT_SECRET
+      PSP_API_KEY: PSP_API_KEY
+  notification-service:
+    port: 8086
+    stateless: true
+    allowedFrom: []
+    env:
+      SERVER_PORT: "8086"
+      KAFKA_BOOTSTRAP_SERVERS: "{{ .Release.Name }}-kafka:9092"
+      SMTP_HOST: "{{ .Release.Name }}-mailpit"
+      SMTP_PORT: "1025"
+      KEYCLOAK_ADMIN_REALM_URL: "http://{{ .Release.Name }}-keycloak:8180/admin/realms/crowdinvest"
+    secretEnv:
+      NOTIFICATION_CLIENT_SECRET: NOTIFICATION_CLIENT_SECRET
+  psp-stub:
+    port: 8090
+    stateless: false
+    replicas: 1
+    keycloak: false
+    allowedFrom: [ledger-service, distribution-service, ingress]
+    env:
+      SERVER_PORT: "8090"
+      PSP_PUBLIC_URL: "{{ .Values.publicUrls.psp }}"
+      PSP_WEBHOOK_URL: "http://{{ .Release.Name }}-api-gateway:8000/api/v1/webhooks/payments"
+    secretEnv:
+      PSP_API_KEY: PSP_API_KEY
+      PSP_WEBHOOK_SECRET: PSP_WEBHOOK_SECRET
+
+webUi:
+  port: 8080
+  replicas: 2
+
+infrastructure:
+  enabled: true
+  postgresImage: postgres:16.16-alpine
+  kafkaImage: apache/kafka:4.4.0
+  redisImage: redis:7.4.12-alpine
+  keycloakImage: quay.io/keycloak/keycloak:26.8.4
+  mailpitImage: axllent/mailpit:v1.35.1
+  storage: 2Gi
