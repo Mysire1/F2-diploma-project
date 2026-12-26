@@ -14,6 +14,7 @@ import java.security.KeyPair;
 import java.security.KeyPairGenerator;
 import java.security.Signature;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
@@ -53,10 +54,11 @@ final class Platform {
         matchingDb.start();
         Path publicKey = writePublicKey();
         tokenServer = tokenServer();
-        int pspPort = freePort();
-        int ledgerPort = freePort();
-        int campaignPort = freePort();
-        int matchingPort = freePort();
+        List<Integer> ports = freePorts(4);
+        int pspPort = ports.get(0);
+        int ledgerPort = ports.get(1);
+        int campaignPort = ports.get(2);
+        int matchingPort = ports.get(3);
         psp = new ServiceProcess("psp-stub", pspPort, List.of(
                 "--psp.public-url=http://localhost:" + pspPort,
                 "--psp.api-key=" + PSP_API_KEY,
@@ -181,9 +183,17 @@ final class Platform {
         return Base64.getUrlEncoder().withoutPadding().encodeToString(bytes);
     }
 
-    private static int freePort() {
-        try (ServerSocket socket = new ServerSocket(0)) {
-            return socket.getLocalPort();
+    private static List<Integer> freePorts(int count) {
+        List<ServerSocket> sockets = new ArrayList<>();
+        try {
+            for (int i = 0; i < count; i++) {
+                sockets.add(new ServerSocket(0));
+            }
+            List<Integer> ports = sockets.stream().map(ServerSocket::getLocalPort).toList();
+            for (ServerSocket socket : sockets) {
+                socket.close();
+            }
+            return ports;
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
