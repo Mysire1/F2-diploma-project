@@ -48,6 +48,7 @@ spec:
       containers:
         - name: postgres
           image: {{ .Values.infrastructure.postgresImage }}
+          args: ["-c", "max_connections={{ .Values.infrastructure.postgresMaxConnections }}"]
           ports:
             - containerPort: 5432
           env:

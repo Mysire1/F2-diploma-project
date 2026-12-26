@@ -194,6 +194,7 @@ webUi:
 infrastructure:
   enabled: true
   postgresImage: postgres:16.16-alpine
+  postgresMaxConnections: 300
   kafkaImage: apache/kafka:4.4.0
   redisImage: redis:7.4.12-alpine
   keycloakImage: quay.io/keycloak/keycloak:26.8.4
