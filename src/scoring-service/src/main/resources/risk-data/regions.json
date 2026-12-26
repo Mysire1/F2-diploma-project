@@ -1,0 +1,8 @@
+{
+  "UA-32": {"adverseWeatherProbabilityBp": 1500, "minedAreaShareBp": 300, "distanceToCombatZoneKm": 450},
+  "UA-46": {"adverseWeatherProbabilityBp": 1400, "minedAreaShareBp": 0, "distanceToCombatZoneKm": 900},
+  "UA-63": {"adverseWeatherProbabilityBp": 2000, "minedAreaShareBp": 2500, "distanceToCombatZoneKm": 20},
+  "UA-65": {"adverseWeatherProbabilityBp": 2500, "minedAreaShareBp": 3000, "distanceToCombatZoneKm": 10},
+  "UA-71": {"adverseWeatherProbabilityBp": 1700, "minedAreaShareBp": 50, "distanceToCombatZoneKm": 400},
+  "UA-73": {"adverseWeatherProbabilityBp": 1800, "minedAreaShareBp": 0, "distanceToCombatZoneKm": 600}
+}
