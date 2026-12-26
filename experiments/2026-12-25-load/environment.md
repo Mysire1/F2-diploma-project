@@ -12,7 +12,7 @@
 | Каталог | Опис |
 | --- | --- |
 | `full-telemetry` | Штатна конфігурація: експорт trace (100 %), логів і метрик в OpenTelemetry Collector |
-| `metrics-only` | Експорт trace і логів вимкнено (`loadtest/metrics-only.override.yml`), метрики експортуються |
+| `metrics-only` | Експорт trace і логів вимкнено (`loadtest/metrics-only.override.yml`), метрики експортуються. Під час прогону override використовував `MANAGEMENT_TRACING_EXPORT_ENABLED=false`, що у Spring Boot вимикає й поширення контексту trace між сервісами; пізніше його замінено на `MANAGEMENT_TRACING_EXPORT_OTLP_ENABLED=false` |
 | `g1` | Як `metrics-only`, але `-XX:+UseG1GC -XX:MaxGCPauseMillis=50`; варіант налаштування, від якого відмовились |
 | `exploratory-1-collector-oom` | Пробний прогін: Collector і Jaeger були вбиті OOM через 3–4 хв, тому більшість часу trace не експортувались; до виправлення relay outbox |
 | `exploratory-2-outbox-backlog` | Пробний прогін одразу після попереднього: relay розбирав чергу outbox (понад 200 тис. подій), що зайняло пул з'єднань Campaign Service |
