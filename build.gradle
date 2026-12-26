@@ -31,9 +31,12 @@ dependencyCheck {
 sonar {
     properties {
         property 'sonar.projectKey', System.getenv('SONAR_PROJECT_KEY') ?: 'Mysire1_F2-diploma-project'
-        property 'sonar.organization', System.getenv('SONAR_ORGANIZATION') ?: 'mysire1'
+        def organization = System.getenv('SONAR_ORGANIZATION')
+        if (organization == null || !organization.isEmpty()) {
+            property 'sonar.organization', organization ?: 'mysire1'
+        }
         property 'sonar.host.url', System.getenv('SONAR_HOST_URL') ?: 'https://sonarcloud.io'
-        property 'sonar.qualitygate.wait', 'true'
+        property 'sonar.qualitygate.wait', System.getProperty('sonar.qualitygate.wait', 'true')
         property 'sonar.exclusions', '**/build/**,src/web-ui/**'
     }
 }
@@ -58,6 +61,10 @@ subprojects {
     }
 
     dependencies {
+        constraints {
+            implementation catalog.snappy.java
+            implementation catalog.lz4.java
+        }
         testImplementation platform(catalog.junit.bom)
         testImplementation catalog.junit.jupiter
         testImplementation catalog.assertj.core

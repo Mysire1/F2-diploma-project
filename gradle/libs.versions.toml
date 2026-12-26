@@ -14,6 +14,8 @@ opentelemetry-logback = "2.34.0-alpha"
 jmh-plugin = "0.7.4"
 dependency-check = "13.1.0"
 sonarqube = "7.6.0.18749"
+snappy = "1.1.10.13"
+lz4 = "1.11.4"
 
 [libraries]
 spring-boot-dependencies = { module = "org.springframework.boot:spring-boot-dependencies", version.ref = "spring-boot" }
@@ -46,6 +48,8 @@ spring-boot-starter-jdbc = { module = "org.springframework.boot:spring-boot-star
 spring-boot-starter-mail = { module = "org.springframework.boot:spring-boot-starter-mail" }
 spring-boot-testcontainers = { module = "org.springframework.boot:spring-boot-testcontainers" }
 spring-boot-starter-kafka = { module = "org.springframework.boot:spring-boot-starter-kafka" }
+snappy-java = { module = "org.xerial.snappy:snappy-java", version.ref = "snappy" }
+lz4-java = { module = "at.yawk.lz4:lz4-java", version.ref = "lz4" }
 kafka-clients = { module = "org.apache.kafka:kafka-clients" }
 jackson-databind = { module = "tools.jackson.core:jackson-databind" }
 spring-kafka-test = { module = "org.springframework.kafka:spring-kafka-test" }
