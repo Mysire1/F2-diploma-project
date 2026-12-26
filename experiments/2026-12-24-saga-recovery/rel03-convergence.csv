@@ -1,0 +1,11 @@
+timestamp,killed_service,convergence_ms
+2026-12-23T23:21:49.531008Z,campaign-service,7409
+2026-12-23T23:22:14.060585Z,ledger-service,1958
+2026-12-23T23:23:11.556085Z,campaign-service,7367
+2026-12-23T23:23:36.086174Z,ledger-service,1950
+2026-12-23T23:24:28.922640Z,campaign-service,7564
+2026-12-23T23:24:53.237975Z,ledger-service,1982
+2026-12-23T23:25:46.428604Z,campaign-service,7128
+2026-12-23T23:26:10.919825Z,ledger-service,1927
+2026-12-23T23:27:03.660355Z,campaign-service,7251
+2026-12-23T23:27:28.169773Z,ledger-service,1921

@@ -1,0 +1,88 @@
+{{- $root := . -}}
+{{- define "crowdinvest.peer" -}}
+{{- if eq .name "ingress" }}
+- namespaceSelector:
+    matchLabels:
+      kubernetes.io/metadata.name: ingress-nginx
+{{- else }}
+- podSelector:
+    matchLabels:
+      app.kubernetes.io/name: {{ .name }}
+      app.kubernetes.io/instance: {{ .root.Release.Name }}
+{{- end }}
+{{- end -}}
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-default-deny-ingress
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  policyTypes: [Ingress]
+{{- range $name, $svc := .Values.services }}
+{{- $sources := $svc.allowedFrom | default (list "api-gateway") }}
+{{- if eq $name "api-gateway" }}{{ $sources = list "ingress" "web-ui" }}{{ end }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ printf "%s-%s" $root.Release.Name $name }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: {{ $name }}
+      app.kubernetes.io/instance: {{ $root.Release.Name }}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        {{- range $sources }}
+        {{- include "crowdinvest.peer" (dict "root" $root "name" .) | nindent 8 }}
+        {{- end }}
+      ports:
+        - port: {{ $svc.port }}
+{{- end }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ .Release.Name }}-web-ui
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: web-ui
+      app.kubernetes.io/instance: {{ .Release.Name }}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        {{- include "crowdinvest.peer" (dict "root" $root "name" "ingress") | nindent 8 }}
+      ports:
+        - port: {{ .Values.webUi.port }}
+{{- if .Values.infrastructure.enabled }}
+{{- $infra := dict
+  "postgres" (dict "port" 5432 "from" (list "campaign-service" "ledger-service" "matching-engine" "scoring-service" "portfolio-service" "distribution-service"))
+  "kafka" (dict "port" 9092 "from" (list "campaign-service" "ledger-service" "matching-engine" "scoring-service" "distribution-service" "notification-service"))
+  "redis" (dict "port" 6379 "from" (list "campaign-service" "api-gateway"))
+  "mailpit" (dict "port" 1025 "from" (list "notification-service"))
+  "keycloak" (dict "port" 8180 "from" (list "ingress" "api-gateway" "campaign-service" "ledger-service" "matching-engine" "scoring-service" "portfolio-service" "distribution-service" "notification-service")) }}
+{{- range $name, $cfg := $infra }}
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: {{ printf "%s-%s" $root.Release.Name $name }}
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: {{ $name }}
+      app.kubernetes.io/instance: {{ $root.Release.Name }}
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        {{- range $cfg.from }}
+        {{- include "crowdinvest.peer" (dict "root" $root "name" .) | nindent 8 }}
+        {{- end }}
+      ports:
+        - port: {{ $cfg.port }}
+{{- end }}
+{{- end }}
