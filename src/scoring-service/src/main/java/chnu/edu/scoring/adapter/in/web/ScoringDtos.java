@@ -3,6 +3,7 @@ package chnu.edu.scoring.adapter.in.web;
 import chnu.edu.scoring.application.ScoringService;
 import chnu.edu.scoring.application.port.ScoringRepository;
 import chnu.edu.scoring.domain.Assessment;
+import chnu.edu.scoring.domain.RegionRisk;
 import chnu.edu.scoring.domain.ReturnSimulation;
 import chnu.edu.scoring.domain.ScoringInput;
 import jakarta.validation.constraints.Max;
@@ -56,8 +57,18 @@ final class ScoringDtos {
         }
     }
 
+    record RegionRiskResponse(String regionCode, int adverseWeatherProbabilityBp, int minedAreaShareBp,
+                              int distanceToCombatZoneKm) {
+
+        static RegionRiskResponse of(String regionCode, RegionRisk risk) {
+            return risk == null ? null : new RegionRiskResponse(regionCode, risk.adverseWeatherProbabilityBp(),
+                    risk.minedAreaShareBp(), risk.distanceToCombatZoneKm());
+        }
+    }
+
     record CampaignAssessment(UUID campaignId, int score, String ratingClass, List<FactorScore> factors,
-                              Simulation simulation, Instant computedAt, boolean stale) {
+                              Simulation simulation, RegionRiskResponse regionRisk, Instant computedAt,
+                              boolean stale) {
 
         static CampaignAssessment of(ScoringService.Evaluation evaluation, Map<String, Integer> weights) {
             Assessment assessment = evaluation.assessment();
@@ -67,7 +78,8 @@ final class ScoringDtos {
                     .toList();
             return new CampaignAssessment(assessment.campaignId(), assessment.rating().score(),
                     assessment.rating().grade().name(), factors, Simulation.of(assessment.simulation()),
-                    assessment.computedAt(), evaluation.stale());
+                    RegionRiskResponse.of(evaluation.regionCode(), assessment.regionRisk()), assessment.computedAt(),
+                    evaluation.stale());
         }
     }
 

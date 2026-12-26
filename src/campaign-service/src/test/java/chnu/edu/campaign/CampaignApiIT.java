@@ -50,7 +50,7 @@ class CampaignApiIT {
                 {"title": "%s", "contractType": "FORWARD", "targetAmountMinor": 1000000, "sharePriceMinor": 10000,
                  "fundingDeadline": "%s",
                  "terms": {"productUnit": "kg", "productQuantityMilli": 5000000, "discountBp": 1500},
-                 "issuer": {"legalName": "ФГ Колос", "regionCode": "UA-73", "industryCode": "01.11",
+                 "issuer": {"legalName": "ФГ Колос", "regionCode": "UA-77", "industryCode": "01.11",
                             "foundedOn": "2019-04-01"},
                  "stages": [{"title": "Посів", "trancheBp": %d, "verifierId": "%s"},
                             {"title": "Збір врожаю", "trancheBp": %d, "verifierId": "%s"}]}
@@ -72,6 +72,8 @@ class CampaignApiIT {
         assertThat(created.getHeaders().getLocation()).hasToString("/api/v1/campaigns/" + id);
         assertThat(campaign.path("status").asString()).isEqualTo("DRAFT");
         assertThat(campaign.path("terms").path("discountBp").asInt()).isEqualTo(1500);
+        assertThat(campaign.path("issuer").path("legalName").asString()).isEqualTo("ФГ Колос");
+        assertThat(campaign.path("issuer").path("regionCode").asString()).isEqualTo("UA-77");
         assertThat(campaign.path("stages")).hasSize(2);
         assertThat(campaign.path("stages").get(1).path("seq").asInt()).isEqualTo(2);
         assertThat(campaign.path("stages").get(1).path("status").asString()).isEqualTo("PENDING");
@@ -159,7 +161,7 @@ class CampaignApiIT {
                 forwardCampaign("Статус", verifier, 3000, 7000).replace("\"title\"", "\"status\": \"FUNDRAISING\","
                         + " \"title\"")).getStatusCode().value()).isEqualTo(400);
         assertThat(call(HttpMethod.POST, "/api/v1/campaigns", issuer, "issuer",
-                forwardCampaign("Регіон", verifier, 3000, 7000).replace("UA-73", "Kyiv")).getStatusCode().value())
+                forwardCampaign("Регіон", verifier, 3000, 7000).replace("UA-77", "Kyiv")).getStatusCode().value())
                 .isEqualTo(400);
     }
 

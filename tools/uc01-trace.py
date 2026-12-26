@@ -18,7 +18,7 @@ def main(password):
         "title": "Пшениця UC-01", "contractType": "FORWARD", "targetAmountMinor": 10000000,
         "sharePriceMinor": 100000, "fundingDeadline": deadline,
         "terms": {"productUnit": "kg", "productQuantityMilli": 5000000, "discountBp": 1500},
-        "issuer": {"legalName": "ФГ Колос", "regionCode": "UA-73", "industryCode": "01.11", "foundedOn": "2019-04-01"},
+        "issuer": {"legalName": "ФГ Колос", "regionCode": "UA-77", "industryCode": "01.11", "foundedOn": "2019-04-01"},
         "stages": [{"title": "Посів", "trancheBp": 3000, "verifierId": VERIFIER},
                    {"title": "Збір", "trancheBp": 7000, "verifierId": VERIFIER}]})
     print("create campaign", status)

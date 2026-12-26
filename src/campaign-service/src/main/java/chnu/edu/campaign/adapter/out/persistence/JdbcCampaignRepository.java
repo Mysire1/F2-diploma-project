@@ -31,6 +31,7 @@ class JdbcCampaignRepository implements CampaignRepository {
     private static final String VIEW_SELECT = """
             SELECT c.id, c.issuer_id, i.user_id AS issuer_user_id, c.title, c.contract_type, c.status,
                 c.target_amount_minor, c.share_price_minor, c.funding_deadline, c.version, c.created_at,
+                i.legal_name, i.region_code, i.industry_code, i.founded_on,
                 t.product_unit, t.product_quantity_milli, t.discount_bp, t.revenue_share_bp, t.return_cap_bp,
                 (SELECT COALESCE(SUM(v.amount_minor), 0) FROM investments v WHERE v.campaign_id = c.id
                     AND v.status IN ('RESERVED', 'PAYMENT_PENDING', 'CONFIRMED')) AS raised_minor
@@ -319,7 +320,10 @@ class JdbcCampaignRepository implements CampaignRepository {
         CampaignPlan.ContractTerms terms = new CampaignPlan.ContractTerms(rs.getString("product_unit"),
                 rs.getObject("product_quantity_milli", Long.class), rs.getObject("discount_bp", Integer.class),
                 rs.getObject("revenue_share_bp", Integer.class), rs.getObject("return_cap_bp", Integer.class));
-        return new CampaignView(campaign(rs, row), instant(rs, "created_at"), rs.getLong("raised_minor"), terms);
+        IssuerProfile issuer = new IssuerProfile(rs.getString("legal_name"), rs.getString("region_code"),
+                rs.getString("industry_code"), rs.getDate("founded_on").toLocalDate());
+        return new CampaignView(campaign(rs, row), instant(rs, "created_at"), rs.getLong("raised_minor"), terms,
+                issuer);
     }
 
     private static Instant instant(ResultSet rs, String column) throws SQLException {

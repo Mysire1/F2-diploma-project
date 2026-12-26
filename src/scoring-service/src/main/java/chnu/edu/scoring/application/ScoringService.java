@@ -50,7 +50,7 @@ public final class ScoringService {
         this.cacheTtl = Objects.requireNonNull(cacheTtl, "cacheTtl");
     }
 
-    public record Evaluation(Assessment assessment, boolean stale) {
+    public record Evaluation(Assessment assessment, String regionCode, boolean stale) {
     }
 
     public record Offer(UUID campaignId, String title, long sharePriceMinor, Assessment assessment) {
@@ -76,7 +76,7 @@ public final class ScoringService {
         Optional<Assessment> cached = repository.findAssessment(campaignId);
         Instant now = clock.instant().truncatedTo(ChronoUnit.MICROS);
         if (cached.isPresent() && cached.get().computedAt().plus(cacheTtl).isAfter(now)) {
-            return new Evaluation(cached.get(), false);
+            return new Evaluation(cached.get(), input.regionCode(), false);
         }
         RegionRisk risk;
         try {
@@ -86,7 +86,7 @@ public final class ScoringService {
         } catch (RiskDataUnavailableException e) {
             if (cached.isPresent()) {
                 log.warn("Risk data unavailable for campaign {}, returning the stored assessment", campaignId);
-                return new Evaluation(cached.get(), true);
+                return new Evaluation(cached.get(), input.regionCode(), true);
             }
             throw e;
         }
@@ -96,7 +96,7 @@ public final class ScoringService {
             repository.saveAssessment(assessment);
             return null;
         });
-        return new Evaluation(assessment, false);
+        return new Evaluation(assessment, input.regionCode(), false);
     }
 
     public List<Offer> fundraisingOffers() {

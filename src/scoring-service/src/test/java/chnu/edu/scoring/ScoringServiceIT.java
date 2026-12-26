@@ -102,7 +102,7 @@ class ScoringServiceIT {
     @Test
     @DisplayName("SRS-FUN-06, SRS-FUN-07: the assessment returns the rating, factor scores and simulation results")
     void assessment() throws Exception {
-        UUID safe = profiled("UA-73");
+        UUID safe = profiled("UA-77");
         UUID frontline = profiled("UA-65");
 
         ResponseEntity<String> first = call(HttpMethod.GET, "/api/v1/campaigns/" + safe + "/assessment", "investor",
@@ -120,6 +120,10 @@ class ScoringServiceIT {
         assertThat(body.path("simulation").path("scenarios").asInt()).isEqualTo(10_000);
         assertThat(body.path("stale").asBoolean()).isFalse();
         assertThat(JSON.readTree(again.getBody())).isEqualTo(body);
+        assertThat(body.path("regionRisk").path("regionCode").asString()).isEqualTo("UA-77");
+        assertThat(body.path("regionRisk").path("distanceToCombatZoneKm").asInt()).isEqualTo(600);
+        assertThat(risky.path("regionRisk").path("distanceToCombatZoneKm").asInt()).isEqualTo(10);
+        assertThat(risky.path("regionRisk").path("minedAreaShareBp").asInt()).isEqualTo(3_000);
         assertThat(risky.path("score").asInt()).isLessThan(body.path("score").asInt());
         assertThat(risky.path("simulation").path("lossProbabilityBp").asInt())
                 .isGreaterThan(body.path("simulation").path("lossProbabilityBp").asInt());
@@ -128,7 +132,7 @@ class ScoringServiceIT {
     @Test
     @DisplayName("A new scoring profile replaces the stored assessment")
     void profileUpdateRecomputes() throws Exception {
-        UUID campaignId = profiled("UA-73");
+        UUID campaignId = profiled("UA-77");
         int before = JSON.readTree(call(HttpMethod.GET, "/api/v1/campaigns/" + campaignId + "/assessment",
                 "investor", null).getBody()).path("score").asInt();
 
@@ -146,7 +150,7 @@ class ScoringServiceIT {
         UUID campaignId = UUID.randomUUID();
         String path = "/api/v1/campaigns/" + campaignId + "/scoring-profile";
 
-        assertThat(call(HttpMethod.PUT, path, "investor", PROFILE.formatted("UA-73")).getStatusCode().value())
+        assertThat(call(HttpMethod.PUT, path, "investor", PROFILE.formatted("UA-77")).getStatusCode().value())
                 .isEqualTo(403);
         assertThat(call(HttpMethod.PUT, path, "admin", PROFILE.formatted("Kyiv")).getStatusCode().value())
                 .isEqualTo(400);
@@ -177,7 +181,7 @@ class ScoringServiceIT {
     @Test
     @DisplayName("SRS-NFR-REL-02: campaign events build the list of fundraising offers; duplicates are ignored")
     void fundraisingOffers() throws Exception {
-        UUID listed = profiled("UA-73");
+        UUID listed = profiled("UA-77");
         UUID closed = profiled("UA-46");
         UUID event = UUID.randomUUID();
         statusChanged(event, listed, "FUNDRAISING", 50_000);

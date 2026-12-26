@@ -47,7 +47,7 @@ class StaleAssessmentIT {
         for (UUID campaignId : new UUID[] {cached, uncached}) {
             jdbc.update("INSERT INTO scoring_profiles (campaign_id, founded_on, annual_revenue_minor, industry_code,"
                     + " region_code, target_return_bp, return_cap_bp, updated_at)"
-                    + " VALUES (?, DATE '2018-03-01', 2500000000, '01.11', 'UA-73', 1500, 20000, now())", campaignId);
+                    + " VALUES (?, DATE '2018-03-01', 2500000000, '01.11', 'UA-77', 1500, 20000, now())", campaignId);
         }
         jdbc.update("INSERT INTO assessments (campaign_id, score, rating_class, factor_scores, scenarios,"
                 + " expected_return_bp, loss_probability_bp, value_at_risk_95_bp, computed_at)"

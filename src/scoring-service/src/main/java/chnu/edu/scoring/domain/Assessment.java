@@ -5,7 +5,8 @@ import java.time.LocalDate;
 import java.util.Objects;
 import java.util.UUID;
 
-public record Assessment(UUID campaignId, Rating rating, ReturnSimulation.Result simulation, Instant computedAt) {
+public record Assessment(UUID campaignId, Rating rating, ReturnSimulation.Result simulation, RegionRisk regionRisk,
+                         Instant computedAt) {
 
     public record SimulationSettings(int volumeVolatilityBp, int priceVolatilityBp, int maxDefaultProbabilityBp,
                                      int recoveryRateBp, int scenarios) {
@@ -25,7 +26,7 @@ public record Assessment(UUID campaignId, Rating rating, ReturnSimulation.Result
                 input.returnCapBp(), settings.volumeVolatilityBp(), settings.priceVolatilityBp(),
                 rating.defaultProbabilityBp(settings.maxDefaultProbabilityBp()), settings.recoveryRateBp());
         ReturnSimulation.Result result = ReturnSimulation.simulate(parameters, settings.scenarios(), seed(campaignId));
-        return new Assessment(campaignId, rating, result, now);
+        return new Assessment(campaignId, rating, result, risk, now);
     }
 
     static long seed(UUID campaignId) {

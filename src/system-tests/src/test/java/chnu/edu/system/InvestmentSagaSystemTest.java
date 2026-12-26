@@ -268,7 +268,7 @@ class InvestmentSagaSystemTest {
         try (Connection db = connect(PLATFORM.campaignDb)) {
             db.setAutoCommit(false);
             update(db, "INSERT INTO issuers (id, user_id, legal_name, region_code, industry_code, founded_on,"
-                    + " created_at, updated_at) VALUES (?, ?, 'ФГ Колос', 'UA-73', '01.11', DATE '2018-03-01',"
+                    + " created_at, updated_at) VALUES (?, ?, 'ФГ Колос', 'UA-77', '01.11', DATE '2018-03-01',"
                     + " now(), now())", issuer, UUID.randomUUID());
             update(db, "INSERT INTO campaigns (id, issuer_id, title, contract_type, status, target_amount_minor,"
                     + " share_price_minor, total_shares, currency, funding_deadline, created_at, updated_at)"

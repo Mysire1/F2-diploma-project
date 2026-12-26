@@ -1188,10 +1188,26 @@ components:
           maxItems: 10
           items:
             $ref: '#/components/schemas/StagePlan'
+    IssuerProfile:
+      type: object
+      required: [legalName, regionCode, industryCode, foundedOn]
+      properties:
+        legalName:
+          type: string
+          maxLength: 255
+        regionCode:
+          type: string
+          description: Код області за ISO 3166-2:UA
+        industryCode:
+          type: string
+          description: Код виду діяльності за КВЕД
+        foundedOn:
+          type: string
+          format: date
     CampaignSummary:
       type: object
       required: [id, title, contractType, status, targetAmountMinor, sharePriceMinor, raisedMinor,
-                 fundingDeadline, issuerUserId, createdAt]
+                 fundingDeadline, issuerUserId, issuer, createdAt]
       properties:
         id:
           type: string
@@ -1219,6 +1235,8 @@ components:
         issuerUserId:
           type: string
           format: uuid
+        issuer:
+          $ref: '#/components/schemas/IssuerProfile'
         createdAt:
           type: string
           format: date-time
@@ -1236,7 +1254,7 @@ components:
     CampaignDetails:
       type: object
       required: [id, title, contractType, status, targetAmountMinor, sharePriceMinor, raisedMinor,
-                 fundingDeadline, issuerUserId, createdAt, terms, stages]
+                 fundingDeadline, issuerUserId, issuer, createdAt, terms, stages]
       properties:
         id:
           type: string
@@ -1263,6 +1281,8 @@ components:
         issuerUserId:
           type: string
           format: uuid
+        issuer:
+          $ref: '#/components/schemas/IssuerProfile'
         createdAt:
           type: string
           format: date-time
@@ -1447,7 +1467,7 @@ components:
           type: string
           pattern: '^UA-[0-9]{2}$'
           description: Код регіону ISO 3166-2
-          example: UA-73
+          example: UA-77
         targetReturnBp:
           type: integer
           format: int32
@@ -1507,12 +1527,36 @@ components:
             $ref: '#/components/schemas/FactorScore'
         simulation:
           $ref: '#/components/schemas/ReturnSimulation'
+        regionRisk:
+          $ref: '#/components/schemas/RegionRisk'
         computedAt:
           type: string
           format: date-time
         stale:
           type: boolean
           description: true, якщо джерело даних про ризики недоступне і повернуто збережену оцінку
+    RegionRisk:
+      type: object
+      description: |
+        Дані про ризики регіону, використані в оцінці. Відсутні для оцінок, збережених до появи цих даних.
+      required: [regionCode, adverseWeatherProbabilityBp, minedAreaShareBp, distanceToCombatZoneKm]
+      properties:
+        regionCode:
+          type: string
+        adverseWeatherProbabilityBp:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 10000
+        minedAreaShareBp:
+          type: integer
+          format: int32
+          minimum: 0
+          maximum: 10000
+        distanceToCombatZoneKm:
+          type: integer
+          format: int32
+          minimum: 0
     RatingClass:
       type: string
       enum: [A, B, C, D]

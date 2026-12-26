@@ -79,14 +79,21 @@ final class CampaignDtos {
         }
     }
 
+    record IssuerResponse(String legalName, String regionCode, String industryCode, LocalDate foundedOn) {
+        static IssuerResponse of(IssuerProfile issuer) {
+            return new IssuerResponse(issuer.legalName(), issuer.regionCode(), issuer.industryCode(),
+                    issuer.foundedOn());
+        }
+    }
+
     record CampaignSummary(UUID id, String title, Campaign.ContractType contractType, CampaignStatus status,
                            long targetAmountMinor, long sharePriceMinor, long raisedMinor, Instant fundingDeadline,
-                           UUID issuerUserId, Instant createdAt) {
+                           UUID issuerUserId, IssuerResponse issuer, Instant createdAt) {
         static CampaignSummary of(CampaignView view) {
             Campaign c = view.campaign();
             return new CampaignSummary(c.id(), c.title(), c.contractType(), c.status(), c.targetAmountMinor(),
                     c.sharePriceMinor(), view.raisedMinor(), c.fundingDeadline(), c.issuerUserId(),
-                    view.createdAt());
+                    IssuerResponse.of(view.issuer()), view.createdAt());
         }
     }
 
@@ -99,13 +106,14 @@ final class CampaignDtos {
 
     record CampaignDetails(UUID id, String title, Campaign.ContractType contractType, CampaignStatus status,
                            long targetAmountMinor, long sharePriceMinor, long raisedMinor, Instant fundingDeadline,
-                           UUID issuerUserId, Instant createdAt, TermsResponse terms,
+                           UUID issuerUserId, IssuerResponse issuer, Instant createdAt, TermsResponse terms,
                            List<WorkStageResponse> stages) {
         static CampaignDetails of(CampaignQueries.Details details) {
             CampaignSummary s = CampaignSummary.of(details.view());
             CampaignPlan.ContractTerms t = details.view().terms();
             return new CampaignDetails(s.id(), s.title(), s.contractType(), s.status(), s.targetAmountMinor(),
-                    s.sharePriceMinor(), s.raisedMinor(), s.fundingDeadline(), s.issuerUserId(), s.createdAt(),
+                    s.sharePriceMinor(), s.raisedMinor(), s.fundingDeadline(), s.issuerUserId(), s.issuer(),
+                    s.createdAt(),
                     new TermsResponse(t.productUnit(), t.productQuantityMilli(), t.discountBp(), t.revenueShareBp(),
                             t.returnCapBp()),
                     details.stages().stream().map(WorkStageResponse::of).toList());

@@ -3,6 +3,7 @@ package chnu.edu.scoring.adapter.out.persistence;
 import chnu.edu.scoring.application.port.ScoringRepository;
 import chnu.edu.scoring.domain.Assessment;
 import chnu.edu.scoring.domain.Rating;
+import chnu.edu.scoring.domain.RegionRisk;
 import chnu.edu.scoring.domain.ReturnSimulation;
 import chnu.edu.scoring.domain.ScoringInput;
 import tools.jackson.core.JacksonException;
@@ -70,19 +71,26 @@ class JdbcScoringRepository implements ScoringRepository {
             throw new IllegalStateException(e);
         }
         ReturnSimulation.Result simulation = assessment.simulation();
+        RegionRisk risk = assessment.regionRisk();
         jdbc.update("""
                 INSERT INTO assessments (campaign_id, score, rating_class, factor_scores, scenarios, expected_return_bp,
-                                         loss_probability_bp, value_at_risk_95_bp, computed_at)
-                VALUES (?, ?, ?, CAST(? AS jsonb), ?, ?, ?, ?, ?)
+                                         loss_probability_bp, value_at_risk_95_bp, adverse_weather_probability_bp,
+                                         mined_area_share_bp, distance_to_combat_zone_km, computed_at)
+                VALUES (?, ?, ?, CAST(? AS jsonb), ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT (campaign_id) DO UPDATE SET
                     score = EXCLUDED.score, rating_class = EXCLUDED.rating_class,
                     factor_scores = EXCLUDED.factor_scores, scenarios = EXCLUDED.scenarios,
                     expected_return_bp = EXCLUDED.expected_return_bp,
                     loss_probability_bp = EXCLUDED.loss_probability_bp,
-                    value_at_risk_95_bp = EXCLUDED.value_at_risk_95_bp, computed_at = EXCLUDED.computed_at
+                    value_at_risk_95_bp = EXCLUDED.value_at_risk_95_bp,
+                    adverse_weather_probability_bp = EXCLUDED.adverse_weather_probability_bp,
+                    mined_area_share_bp = EXCLUDED.mined_area_share_bp,
+                    distance_to_combat_zone_km = EXCLUDED.distance_to_combat_zone_km,
+                    computed_at = EXCLUDED.computed_at
                 """, assessment.campaignId(), assessment.rating().score(), assessment.rating().grade().name(),
                 factors, simulation.scenarios(), simulation.expectedReturnBp(), simulation.lossProbabilityBp(),
-                simulation.valueAtRisk95Bp(), Timestamp.from(assessment.computedAt()));
+                simulation.valueAtRisk95Bp(), risk.adverseWeatherProbabilityBp(), risk.minedAreaShareBp(),
+                risk.distanceToCombatZoneKm(), Timestamp.from(assessment.computedAt()));
     }
 
     @Override
@@ -131,7 +139,10 @@ class JdbcScoringRepository implements ScoringRepository {
         Rating rating = new Rating(rs.getInt("score"), Rating.Grade.valueOf(rs.getString("rating_class")), factors);
         ReturnSimulation.Result simulation = new ReturnSimulation.Result(rs.getInt("scenarios"),
                 rs.getInt("expected_return_bp"), rs.getInt("loss_probability_bp"), rs.getInt("value_at_risk_95_bp"));
-        return new Assessment(rs.getObject("campaign_id", UUID.class), rating, simulation,
+        Integer distance = rs.getObject("distance_to_combat_zone_km", Integer.class);
+        RegionRisk risk = distance == null ? null : new RegionRisk(rs.getInt("adverse_weather_probability_bp"),
+                rs.getInt("mined_area_share_bp"), distance);
+        return new Assessment(rs.getObject("campaign_id", UUID.class), rating, simulation, risk,
                 rs.getTimestamp("computed_at").toInstant());
     }
 }

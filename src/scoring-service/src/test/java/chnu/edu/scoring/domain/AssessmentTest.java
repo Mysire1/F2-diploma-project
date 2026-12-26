@@ -13,7 +13,7 @@ class AssessmentTest {
 
     private static final UUID CAMPAIGN = UUID.fromString("0190a1b2-0000-7000-8000-000000000001");
     private static final ScoringInput INPUT = new ScoringInput(LocalDate.of(2018, 3, 1), 2_500_000_000L, "01.11",
-            "UA-73", 1_500, 20_000);
+            "UA-77", 1_500, 20_000);
     private static final Assessment.SimulationSettings SETTINGS =
             new Assessment.SimulationSettings(2_000, 1_500, 3_000, 3_000, 10_000);
     private static final Instant NOW = Instant.parse("2027-03-01T10:00:00Z");
@@ -49,15 +49,15 @@ class AssessmentTest {
     @Test
     @DisplayName("Invalid scoring input and region risk values are rejected")
     void validation() {
-        assertThatThrownBy(() -> new ScoringInput(LocalDate.of(2018, 1, 1), -1, "01", "UA-73", 0, 10_000))
+        assertThatThrownBy(() -> new ScoringInput(LocalDate.of(2018, 1, 1), -1, "01", "UA-77", 0, 10_000))
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> new ScoringInput(LocalDate.of(2018, 1, 1), 0, "farm", "UA-73", 0, 10_000))
+        assertThatThrownBy(() -> new ScoringInput(LocalDate.of(2018, 1, 1), 0, "farm", "UA-77", 0, 10_000))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new ScoringInput(LocalDate.of(2018, 1, 1), 0, "01", "Kyiv", 0, 10_000))
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> new ScoringInput(LocalDate.of(2018, 1, 1), 0, "01", "UA-73", 0, 9_999))
+        assertThatThrownBy(() -> new ScoringInput(LocalDate.of(2018, 1, 1), 0, "01", "UA-77", 0, 9_999))
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> new ScoringInput(LocalDate.of(2018, 1, 1), 0, "01", "UA-73", 10_001, 10_000))
+        assertThatThrownBy(() -> new ScoringInput(LocalDate.of(2018, 1, 1), 0, "01", "UA-77", 10_001, 10_000))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new RegionRisk(10_001, 0, 0)).isInstanceOf(IllegalArgumentException.class);
         assertThatThrownBy(() -> new RegionRisk(0, -1, 0)).isInstanceOf(IllegalArgumentException.class);

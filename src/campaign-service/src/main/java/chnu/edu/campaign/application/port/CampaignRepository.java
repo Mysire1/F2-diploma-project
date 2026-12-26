@@ -65,6 +65,7 @@ public interface CampaignRepository {
     record PageKey(Instant createdAt, UUID id) {
     }
 
-    record CampaignView(Campaign campaign, Instant createdAt, long raisedMinor, CampaignPlan.ContractTerms terms) {
+    record CampaignView(Campaign campaign, Instant createdAt, long raisedMinor, CampaignPlan.ContractTerms terms,
+                        IssuerProfile issuer) {
     }
 }

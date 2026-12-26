@@ -90,7 +90,7 @@ class CampaignServiceIT {
         jdbc.update("""
                 INSERT INTO issuers (id, user_id, legal_name, region_code, industry_code, founded_on, created_at,
                                      updated_at)
-                VALUES (?, ?, 'ФГ Колос', 'UA-73', '01.11', DATE '2018-03-01', now(), now())
+                VALUES (?, ?, 'ФГ Колос', 'UA-77', '01.11', DATE '2018-03-01', now(), now())
                 """, issuer, issuerUser);
         UUID campaignId = UUID.randomUUID();
         campaigns.create(new Campaign(campaignId, issuer, issuerUser, "Пшениця 2027", Campaign.ContractType.FORWARD,

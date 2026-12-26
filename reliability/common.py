@@ -43,7 +43,7 @@ def open_campaign(title, target, demo_password):
     status, body = api(issuer, "POST", "/api/v1/campaigns", {
         "title": title, "contractType": "REVENUE_SHARE", "targetAmountMinor": target, "sharePriceMinor": 100000,
         "fundingDeadline": deadline, "terms": {"revenueShareBp": 800, "returnCapBp": 15000},
-        "issuer": {"legalName": "ТОВ Навантаження", "regionCode": "UA-80", "industryCode": "10.71",
+        "issuer": {"legalName": "ТОВ Навантаження", "regionCode": "UA-30", "industryCode": "10.71",
                    "foundedOn": "2018-01-15"},
         "stages": [{"title": "Етап", "trancheBp": 10000, "verifierId": VERIFIER}]})
     assert status == 201, body
