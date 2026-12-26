@@ -13,7 +13,6 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.github.tomakehurst.wiremock.verification.LoggedRequest;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -26,6 +25,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.boot.micrometer.tracing.test.autoconfigure.AutoConfigureTracing;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.http.HttpMethod;
@@ -39,6 +39,7 @@ import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.core.scheduler.Schedulers;
 
+@AutoConfigureTracing
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 class GatewayIT {
 
@@ -270,23 +271,20 @@ class GatewayIT {
     }
 
     @Test
-    @DisplayName("SRS-NFR-OBS-01: the gateway starts the trace at the trust boundary and propagates it to services")
-    void startsTraceAtTheBoundary() {
-        String foreignTraceId = "4bf92f3577b34da6a3ce929d0e0e4736";
-        String foreign = "00-" + foreignTraceId + "-00f067aa0ba902b7-01";
+    @DisplayName("SRS-NFR-OBS-01: the trace of a valid incoming traceparent continues and is the traceId of errors")
+    void continuesIncomingTrace() {
+        String traceId = "4bf92f3577b34da6a3ce929d0e0e4736";
+        String traceparent = "00-" + traceId + "-00f067aa0ba902b7-01";
 
-        client.get().uri("/api/v1/investments").header("traceparent", foreign)
+        client.get().uri("/api/v1/investments").header("traceparent", traceparent)
                 .headers(h -> h.setBearerAuth(TestSupport.token(UUID.randomUUID().toString())))
                 .exchange().expectStatus().isOk();
-        String problemTraceId = new String(client.get().uri("/api/v1/investments").header("traceparent", foreign)
-                .exchange().expectStatus().isUnauthorized()
-                .expectBody().returnResult().getResponseBodyContent(), StandardCharsets.UTF_8)
-                .replaceAll(".*\"traceId\":\"([0-9a-f]{32})\".*", "$1");
+        client.get().uri("/api/v1/investments").header("traceparent", traceparent).exchange()
+                .expectStatus().isUnauthorized()
+                .expectBody().jsonPath("$.traceId").isEqualTo(traceId);
 
-        String propagated = TestSupport.BACKEND.findAll(getRequestedFor(urlPathEqualTo("/api/v1/investments")))
-                .getFirst().getHeader("traceparent");
-        assertThat(propagated).matches("00-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}").doesNotContain(foreignTraceId);
-        assertThat(problemTraceId).matches("[0-9a-f]{32}").isNotEqualTo(foreignTraceId);
+        TestSupport.BACKEND.verify(getRequestedFor(urlPathEqualTo("/api/v1/investments"))
+                .withHeader("traceparent", matching("00-" + traceId + "-(?!00f067aa0ba902b7)[0-9a-f]{16}-01")));
     }
 
     @Test

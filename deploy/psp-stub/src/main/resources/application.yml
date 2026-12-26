@@ -17,7 +17,8 @@ management:
     sampling:
       probability: 1.0
     export:
-      enabled: ${OTEL_EXPORT_ENABLED:false}
+      otlp:
+        enabled: ${OTEL_EXPORT_ENABLED:false}
   logging:
     export:
       otlp:
