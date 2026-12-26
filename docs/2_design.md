@@ -364,7 +364,7 @@ flowchart TB
 
 - **Mass Assignment.** Контролери приймають лише DTO (Java records) з явним переліком полів; сутності JPA ніколи не десеріалізуються із запиту. Поля `status`, `investorId`, `verifierId`, `createdAt` у DTO запитів відсутні. Jackson налаштовано з `FAIL_ON_UNKNOWN_PROPERTIES = true`, що відповідає `additionalProperties: false` у контракті ([2.5](#25-специфікація-міжсервісних-контрактів-та-топологія-api-маршрутів)).
 - **Bean Validation.** Обмеження `@Min`, `@Max`, `@Size`, `@Pattern` збігаються з `minimum`, `maximum`, `maxLength`, `pattern` в OpenAPI; помилка повертає 400 у форматі Problem Details без стеку викликів ([SRS-NFR-SEC-05](srs.md#srs-nfr-sec-05)).
-- **SQL-ін'єкції.** Запити лише через Spring Data JPA з параметрами (`:param`); побудова SQL конкатенацією рядків позначається SonarQube правилом `java:S2077` як Security Hotspot, а Quality Gate не пропускає Pull Request з неперевіреними hotspots ([SRS-NFR-QUAL-01](srs.md#srs-nfr-qual-01)).
+- **SQL-ін'єкції.** Запити лише через Spring Data JPA з параметрами (`:param`); побудова SQL конкатенацією рядків позначається SonarQube правилом `java:S2077`, а Quality Gate не пропускає Pull Request з новими порушеннями ([SRS-NFR-QUAL-01](srs.md#srs-nfr-qual-01)).
 - **Redis.** Скрипт резервування Lua отримує ідентифікатори лише через `KEYS` і `ARGV`; скрипт завантажується один раз (`SCRIPT LOAD`) і викликається за SHA.
 - **Повідомлення Kafka.** Споживач перевіряє схему події та версію `schemaVersion`; повідомлення з невідомою схемою переноситься в топік `*.dlq` без обробки.
 - **Розмір запиту.** Фільтр RequestSize в API Gateway обмежує тіло 16 КіБ (413); глибина вкладеності JSON обмежена 20 рівнями (`StreamReadConstraints`).

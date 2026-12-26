@@ -55,9 +55,9 @@
 | SRS-NFR-SEC-03 | I | Ingress Helm-чарту | TLS налаштовано на Ingress; у Docker Compose і в навчальному кластері трафік іде через HTTP | Частково |
 | SRS-NFR-SEC-04 | T | `GatewayIT`, k6 `ratelimit.js` | Перевищення 100 запитів/с → 429 з `Retry-After` (65,5 % відповідей при 300 запитів/с) | Виконано |
 | SRS-NFR-SEC-05 | T | `CampaignApiIT`, `CampaignServiceIT`, `OrderControllerTest`, `GatewayIT`, `ProblemDetailsTest` | Некоректний DTO → 400 у форматі Problem Details без стеку викликів | Виконано |
-| SRS-NFR-SEC-06 | A | `security.yml`: Gitleaks, Dependency-Check, Trivy | Секретів немає; 0 вразливостей у 208 залежностях; 0 Critical у 10 образах; конвеєр блокує злиття | Виконано |
+| SRS-NFR-SEC-06 | A | `security.yml`: Gitleaks, Dependency-Check, Trivy | Секретів немає; 0 вразливостей із CVSS ≥ 9 у 239 залежностях; 0 Critical у 10 образах; конвеєр блокує злиття | Виконано |
 | SRS-NFR-COMP-01 | — | — | Окремої схеми з шифрованими персональними даними немає: дані користувачів зберігаються лише в Keycloak, сервіси оперують ідентифікаторами | Не реалізовано |
-| SRS-NFR-QUAL-01 | A | JaCoCo `jacocoTestCoverageVerification`, SonarCloud | Поріг покриття доменних пакетів 80 % перевіряється в збиранні; Quality Gate SonarCloud не активовано без облікового запису | Частково |
+| SRS-NFR-QUAL-01 | A | JaCoCo `jacocoTestCoverageVerification`, SonarQube | Покриття доменних пакетів від 97,6 %; Quality Gate локального SonarQube пройдено, але в Pull Request він не перевіряється без облікового запису SonarCloud | Частково |
 | SRS-NFR-OBS-01 | D | `ObservabilityTest`, `GatewayIT`, `tools/uc01-trace.py` | UC-01 — один trace з 44 span-ів і 7 сервісів через HTTP, Kafka й outbox | Виконано |
 | SRS-NFR-OBS-02 | T, D | `promtool test rules`, Alertmanager → Mailpit | Правила затримки й відставання спрацьовують на синтетичних рядах; тестове сповіщення доставлено | Виконано |
 | SRS-NFR-INFRA-01 | D | `make up`, `helm install` у minikube | Запуск за 33–48 с; `helm install` без помилок, 15 подів готові за 32 с | Виконано |
@@ -90,4 +90,5 @@
 | `experiments/2026-12-25-load/` | Навантажувальні експерименти k6 |
 | `experiments/2026-12-26-reliability/` | Експерименти надійності |
 | `experiments/2026-12-26-jmh-final-matching/`, `experiments/2026-12-26-jmh-final-montecarlo/` | JMH на фінальній версії коду |
+| `experiments/2026-12-26-static-analysis/` | SonarQube, JaCoCo, Trivy, Dependency-Check |
 | `experiments/2026-12-26-hpa/` | Масштабування HPA й дія NetworkPolicy |
