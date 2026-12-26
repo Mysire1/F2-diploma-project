@@ -4,12 +4,14 @@ import { describeError } from './api';
 export interface Loaded<T> {
   data: T | null;
   error: string | null;
+  loaded: boolean;
   reload: () => void;
 }
 
 export function useLoad<T>(load: () => Promise<T>, deps: unknown[]): Loaded<T> {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [loaded, setLoaded] = useState(false);
   const [version, setVersion] = useState(0);
   const reload = useCallback(() => setVersion((v) => v + 1), []);
 
@@ -20,6 +22,7 @@ export function useLoad<T>(load: () => Promise<T>, deps: unknown[]): Loaded<T> {
         if (active) {
           setData(value);
           setError(null);
+          setLoaded(true);
         }
       })
       .catch((e: unknown) => {
@@ -32,5 +35,5 @@ export function useLoad<T>(load: () => Promise<T>, deps: unknown[]): Loaded<T> {
     };
   }, [...deps, version]);
 
-  return { data, error, reload };
+  return { data, error, loaded, reload };
 }

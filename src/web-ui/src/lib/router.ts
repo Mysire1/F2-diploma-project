@@ -7,18 +7,23 @@ export interface Route {
 }
 
 const PATTERNS: Array<[string, RegExp, string[]]> = [
+  ['home', /^\/$/, []],
   ['campaigns', /^\/campaigns$/, []],
   ['campaign', /^\/campaigns\/([0-9a-f-]{36})$/, ['campaignId']],
   ['investments', /^\/investments$/, []],
   ['investment', /^\/investments\/([0-9a-f-]{36})$/, ['investmentId']],
   ['instrument', /^\/instruments\/([0-9a-f-]{36})$/, ['instrumentId']],
+  ['risk-profile', /^\/risk-profile$/, []],
+  ['portfolio', /^\/portfolio$/, []],
   ['issuer', /^\/issuer$/, []],
+  ['campaign-new', /^\/issuer\/new$/, []],
+  ['distribution', /^\/distributions\/([0-9a-f-]{36})$/, ['distributionId']],
   ['verifier', /^\/verifier$/, []],
   ['admin', /^\/admin$/, []],
 ];
 
 export function parseRoute(hash: string): Route {
-  const raw = hash.replace(/^#/, '') || '/campaigns';
+  const raw = hash.replace(/^#/, '') || '/';
   const [path, search = ''] = raw.split('?', 2);
   for (const [name, pattern, keys] of PATTERNS) {
     const match = pattern.exec(path);

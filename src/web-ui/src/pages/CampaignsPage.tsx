@@ -1,53 +1,16 @@
 import { useState } from 'react';
+import { CampaignCard } from '../components/CampaignCard';
+import { Empty, ErrorNotice, Field, PageHead } from '../components/ui';
 import { useSession } from '../lib/auth';
-import { formatMinor } from '../lib/money';
+import { STATUS_LABELS } from '../lib/labels';
 import type { CampaignStatus, CampaignSummary, Page } from '../lib/types';
 import { useLoad } from '../lib/useLoad';
-
-export const STATUS_LABELS: Record<CampaignStatus, string> = {
-  DRAFT: 'Чернетка',
-  FUNDRAISING: 'Збір коштів',
-  ESCROW: 'Ескроу',
-  STAGES_IN_PROGRESS: 'Виконання етапів',
-  SALES: 'Продаж продукції',
-  DISTRIBUTION: 'Розподіл прибутку',
-  COMPLETED: 'Завершено',
-  CANCELLED: 'Скасовано',
-};
-
-export function CampaignTable({ items }: { items: CampaignSummary[] }) {
-  return (
-    <table>
-      <thead>
-        <tr>
-          <th>Кампанія</th>
-          <th>Стан</th>
-          <th className="num">Зібрано</th>
-          <th className="num">Ціль</th>
-          <th className="num">Ціна частки</th>
-        </tr>
-      </thead>
-      <tbody>
-        {items.map((c) => (
-          <tr key={c.id}>
-            <td>
-              <a href={`#/campaigns/${c.id}`}>{c.title}</a>
-            </td>
-            <td>{STATUS_LABELS[c.status]}</td>
-            <td className="num">{formatMinor(c.raisedMinor)}</td>
-            <td className="num">{formatMinor(c.targetAmountMinor)}</td>
-            <td className="num">{formatMinor(c.sharePriceMinor)}</td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  );
-}
 
 export function CampaignsPage() {
   const { api } = useSession();
   const [status, setStatus] = useState<CampaignStatus | ''>('FUNDRAISING');
-  const [cursor, setCursor] = useState<string | undefined>();
+  const [cursors, setCursors] = useState<string[]>([]);
+  const cursor = cursors[cursors.length - 1];
   const query = new URLSearchParams();
   if (status) {
     query.set('status', status);
@@ -59,30 +22,46 @@ export function CampaignsPage() {
 
   return (
     <section>
-      <h1>Кампанії</h1>
-      <label className="row">
-        Стан
-        <select
-          value={status}
-          onChange={(e) => {
-            setCursor(undefined);
-            setStatus(e.target.value as CampaignStatus | '');
-          }}
-        >
-          <option value="">усі</option>
-          {Object.entries(STATUS_LABELS).map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </select>
-      </label>
-      {page.error && <p className="error">{page.error}</p>}
-      {page.data && <CampaignTable items={page.data.items} />}
-      {page.data?.items.length === 0 && <p className="muted">Кампаній немає.</p>}
+      <PageHead
+        title="Кампанії"
+        lead="Рейтинг A означає найнижчий ризик, D – найвищий."
+        actions={
+          <Field label="Стан">
+            <select
+              value={status}
+              onChange={(e) => {
+                setCursors([]);
+                setStatus(e.target.value as CampaignStatus | '');
+              }}
+            >
+              <option value="">Усі</option>
+              {Object.entries(STATUS_LABELS).map(([value, label]) => (
+                <option key={value} value={value}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </Field>
+        }
+      />
+      <ErrorNotice message={page.error} />
+      <div className="grid">
+        {page.data?.items.map((c) => (
+          <CampaignCard key={c.id} campaign={c} />
+        ))}
+      </div>
+      {page.data?.items.length === 0 && <Empty title="Кампаній у цьому стані немає">Оберіть інший стан.</Empty>}
       <div className="row">
-        {cursor && <button onClick={() => setCursor(undefined)}>На початок</button>}
-        {page.data?.nextCursor && <button onClick={() => setCursor(page.data?.nextCursor)}>Далі</button>}
+        {cursors.length > 0 && (
+          <button className="secondary" onClick={() => setCursors(cursors.slice(0, -1))}>
+            Назад
+          </button>
+        )}
+        {page.data?.nextCursor && (
+          <button className="secondary" onClick={() => setCursors([...cursors, page.data?.nextCursor ?? ''])}>
+            Далі
+          </button>
+        )}
       </div>
     </section>
   );

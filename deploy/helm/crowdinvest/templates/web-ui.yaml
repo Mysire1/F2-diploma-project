@@ -25,7 +25,7 @@ data:
         }
     }
   config.js: |
-    window.__CROWDINVEST__ = { oidcAuthority: {{ printf "%s/realms/crowdinvest" .Values.publicUrls.keycloak | quote }}, oidcClientId: "web-ui" };
+    window.__CROWDINVEST__ = { oidcAuthority: {{ printf "%s/realms/crowdinvest" .Values.publicUrls.keycloak | quote }}, oidcClientId: "web-ui", verifiers: {{ .Values.webUi.verifiers | toJson }} };
 ---
 apiVersion: apps/v1
 kind: Deployment

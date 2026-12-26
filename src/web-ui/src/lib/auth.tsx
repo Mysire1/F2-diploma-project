@@ -8,6 +8,7 @@ const ROLES: Role[] = ['investor', 'issuer', 'verifier', 'admin'];
 interface RuntimeConfig {
   oidcAuthority?: string;
   oidcClientId?: string;
+  verifiers?: Array<{ id: string; name: string }>;
 }
 
 declare global {
@@ -33,8 +34,26 @@ export function createUserManager(): UserManager {
     response_type: 'code',
     scope: 'openid',
     userStore: new WebStorageStateStore({ store: new InMemoryWebStorage() }),
-    automaticSilentRenew: false,
+    automaticSilentRenew: true,
   });
+}
+
+export function returnHash(state: unknown): string {
+  return typeof state === 'string' && state.startsWith('#/') ? state : '';
+}
+
+const SESSION_FLAG = 'crowdinvest.session';
+
+export function rememberSession(active: boolean): void {
+  if (active) {
+    window.sessionStorage.setItem(SESSION_FLAG, 'active');
+  } else {
+    window.sessionStorage.removeItem(SESSION_FLAG);
+  }
+}
+
+export function hasRememberedSession(): boolean {
+  return window.sessionStorage.getItem(SESSION_FLAG) === 'active';
 }
 
 export function rolesOf(accessToken: string): Role[] {
@@ -67,18 +86,31 @@ export function SessionProvider({ manager, children }: { manager: UserManager; c
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const finish = (signedIn: User | null) => {
+      rememberSession(signedIn !== null);
       setUser(signedIn);
       setReady(true);
     };
-    if (params.has('code') && params.has('state')) {
+    const clean = (hash: string) => window.history.replaceState(null, '', `${window.location.pathname}${hash}`);
+    if (params.has('state') && (params.has('code') || params.has('error'))) {
       manager.signinRedirectCallback()
         .then((signedIn) => {
-          window.history.replaceState(null, '', `${window.location.pathname}${window.location.hash}`);
+          clean(returnHash(signedIn.state));
           finish(signedIn);
         })
-        .catch(() => finish(null));
+        .catch(() => {
+          clean('');
+          finish(null);
+        });
     } else {
-      manager.getUser().then(finish).catch(() => finish(null));
+      manager.getUser()
+        .then((known) => {
+          if (known || !hasRememberedSession()) {
+            finish(known);
+            return undefined;
+          }
+          return manager.signinRedirect({ state: window.location.hash, prompt: 'none' });
+        })
+        .catch(() => finish(null));
     }
     const onLoaded = (loaded: User) => setUser(loaded);
     const onExpired = () => setUser(null);
@@ -98,7 +130,10 @@ export function SessionProvider({ manager, children }: { manager: UserManager; c
       roles: token ? rolesOf(token) : [],
       api: new ApiClient(() => (user && !user.expired ? user.access_token : null)),
       login: () => manager.signinRedirect({ state: window.location.hash }),
-      logout: () => manager.signoutRedirect({ id_token_hint: user?.id_token }),
+      logout: () => {
+        rememberSession(false);
+        return manager.signoutRedirect({ id_token_hint: user?.id_token });
+      },
       refresh: async () => {
         setUser(await manager.signinSilent().catch(() => null));
       },

@@ -190,6 +190,9 @@ services:
 webUi:
   port: 8080
   replicas: 2
+  verifiers:
+    - id: 0195f0a0-0000-7000-8000-000000000003
+      name: Демонстраційний верифікатор платформи
 
 infrastructure:
   enabled: true

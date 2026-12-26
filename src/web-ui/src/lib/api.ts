@@ -66,10 +66,21 @@ export class ApiClient {
   }
 }
 
+export async function optional<T>(request: Promise<T>, missing: number[] = [404]): Promise<T | null> {
+  try {
+    return await request;
+  } catch (error) {
+    if (error instanceof ApiError && missing.includes(error.status)) {
+      return null;
+    }
+    throw error;
+  }
+}
+
 export function describeError(error: unknown): string {
   if (error instanceof ApiError) {
     const fields = error.problem.errors?.map((e) => `${e.field}: ${e.message}`).join('; ');
-    const base = `${error.status}: ${error.problem.title ?? 'Помилка'}`;
+    const base = error.problem.title ?? `Помилка ${error.status}`;
     return fields ? `${base} (${fields})` : error.problem.detail ? `${base}. ${error.problem.detail}` : base;
   }
   return error instanceof Error ? error.message : String(error);

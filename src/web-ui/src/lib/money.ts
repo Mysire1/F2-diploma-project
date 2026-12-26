@@ -9,7 +9,7 @@ export function formatMinor(minor: number): string {
 }
 
 export function parseMinor(text: string): number | null {
-  const match = /^\s*(\d{1,12})(?:[.,](\d{1,2}))?\s*$/.exec(text);
+  const match = /^(\d{1,12})(?:[.,](\d{1,2}))?$/.exec(text.replace(/\s/g, ''));
   if (!match) {
     return null;
   }
@@ -17,6 +17,11 @@ export function parseMinor(text: string): number | null {
   const fraction = Number((match[2] ?? '').padEnd(2, '0'));
   const minor = whole * 100 + fraction;
   return Number.isSafeInteger(minor) ? minor : null;
+}
+
+export function minorToInput(minor: number): string {
+  const fraction = minor % 100;
+  return `${Math.trunc(minor / 100)}${fraction ? `,${fraction.toString().padStart(2, '0')}` : ''}`;
 }
 
 export function formatBp(bp: number): string {

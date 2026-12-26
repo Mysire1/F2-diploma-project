@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import { ApiClient, ApiError, describeError } from '../lib/api';
-import { oidcSettings, rolesOf } from '../lib/auth';
+import { oidcSettings, returnHash, rolesOf } from '../lib/auth';
 import { applyMessage, EMPTY_MARKET, addPlacedOrder, isActive, websocketUrl } from '../lib/market';
-import { formatBp, formatMinor, parseMinor } from '../lib/money';
+import { formatBp, formatMinor, minorToInput, parseMinor } from '../lib/money';
 import { pollUntil } from '../lib/polling';
+import { fitsProfile, riskAlerts } from '../lib/risk';
 import { parseRoute } from '../lib/router';
-import { buildCampaignRequest, type CampaignForm } from '../pages/IssuerPage';
+import { buildCampaignRequest, type CampaignForm } from '../pages/CampaignFormPage';
 
 const ID = '0195f0a0-0000-7000-8000-000000000001';
 
@@ -20,9 +21,15 @@ describe('money (SRS-NFR-DATA-01)', () => {
     expect(parseMinor('520')).toBe(52000);
     expect(parseMinor('520,5')).toBe(52050);
     expect(parseMinor(' 0.07 ')).toBe(7);
+    expect(parseMinor('25\u00a0000,50')).toBe(2500050);
     expect(parseMinor('1,234')).toBeNull();
     expect(parseMinor('-1')).toBeNull();
     expect(parseMinor('abc')).toBeNull();
+  });
+
+  it('turns kopecks back into an editable amount', () => {
+    expect(minorToInput(2500000)).toBe('25000');
+    expect(parseMinor(minorToInput(2500005))).toBe(2500005);
   });
 
   it('formats basis points as percent', () => {
@@ -32,7 +39,9 @@ describe('money (SRS-NFR-DATA-01)', () => {
 
 describe('router', () => {
   it('maps hashes to screens', () => {
-    expect(parseRoute('').name).toBe('campaigns');
+    expect(parseRoute('').name).toBe('home');
+    expect(parseRoute('#/issuer/new').name).toBe('campaign-new');
+    expect(parseRoute(`#/campaigns/${ID}?amount=2500,50`).query.get('amount')).toBe('2500,50');
     expect(parseRoute(`#/campaigns/${ID}`).params.campaignId).toBe(ID);
     expect(parseRoute(`#/instruments/${ID}`).name).toBe('instrument');
     expect(parseRoute('#/investments?x=1').query.get('x')).toBe('1');
@@ -142,7 +151,7 @@ describe('API client', () => {
     expect(headers.Authorization).toBe('Bearer token-1');
     expect(headers['Idempotency-Key']).toBe('key-0000000000000001');
     expect(error).toBeInstanceOf(ApiError);
-    expect(describeError(error)).toBe('422: Недостатньо коштів');
+    expect(describeError(error)).toBe('Недостатньо коштів');
   });
 });
 
@@ -168,7 +177,7 @@ describe('campaign form (SRS-FUN-01)', () => {
     revenueSharePercent: '',
     returnCapPercent: '',
     legalName: 'ФГ Колос',
-    regionCode: 'UA-73',
+    regionCode: 'UA-77',
     industryCode: '01.11',
     foundedOn: '2019-04-01',
     stages: [
@@ -186,7 +195,51 @@ describe('campaign form (SRS-FUN-01)', () => {
   });
 
   it('reports malformed amounts', () => {
-    expect(buildCampaignRequest({ ...form, target: '10 000' }).error).toBeDefined();
+    expect(buildCampaignRequest({ ...form, target: 'десять' }).error).toBeDefined();
+  });
+
+  it('checks the tranche total and the share multiple before sending', () => {
+    const stages = [{ title: 'Посів', tranchePercent: '30', verifierId: ID }];
+    expect(buildCampaignRequest({ ...form, stages }).error).toContain('100 %');
+    expect(buildCampaignRequest({ ...form, sharePrice: '300' }).error).toContain('ділитися');
+    expect(buildCampaignRequest({ ...form, discountPercent: '' }).error).toBeDefined();
+  });
+});
+
+describe('region risk alerts (SRS-FUN-06)', () => {
+  const risk = { regionCode: 'UA-63', adverseWeatherProbabilityBp: 1000, minedAreaShareBp: 0, distanceToCombatZoneKm: 600 };
+
+  it('marks regions near the combat zone and mined regions', () => {
+    const alerts = riskAlerts({ ...risk, minedAreaShareBp: 2500, distanceToCombatZoneKm: 20 });
+    expect(alerts.map((a) => a.kind)).toEqual(['combat', 'mines']);
+    expect(alerts.every((a) => a.tone === 'danger')).toBe(true);
+    expect(alerts[0].text).toContain('20 км');
+  });
+
+  it('keeps the borders of the distance levels', () => {
+    const kinds = (km: number) => riskAlerts({ ...risk, distanceToCombatZoneKm: km }).map((a) => a.title);
+    expect(kinds(0)).toEqual(['Регіон у зоні бойових дій']);
+    expect(kinds(49)).toEqual(['Поруч із зоною бойових дій']);
+    expect(kinds(50)).toEqual(['Підвищений воєнний ризик']);
+    expect(kinds(200)).toEqual([]);
+    expect(riskAlerts(undefined)).toEqual([]);
+  });
+});
+
+describe('risk profile (SRS-FUN-08)', () => {
+  it('allows the same ratings as the portfolio allocator', () => {
+    expect(fitsProfile('CONSERVATIVE', 'B')).toBe(false);
+    expect(fitsProfile('MODERATE', 'B')).toBe(true);
+    expect(fitsProfile('AGGRESSIVE', 'C')).toBe(true);
+    expect(fitsProfile('AGGRESSIVE', 'D')).toBe(false);
+  });
+});
+
+describe('return address after sign-in', () => {
+  it('accepts only an in-app hash', () => {
+    expect(returnHash('#/portfolio')).toBe('#/portfolio');
+    expect(returnHash('https://example.com')).toBe('');
+    expect(returnHash(undefined)).toBe('');
   });
 });
 
