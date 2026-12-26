@@ -1,0 +1,30 @@
+plugins {
+    alias(libs.plugins.spring.boot)
+}
+
+dependencies {
+    implementation platform(libs.spring.boot.dependencies)
+    implementation platform(libs.spring.cloud.dependencies)
+    implementation project(':common')
+    implementation libs.spring.cloud.starter.gateway.server.webflux
+    implementation libs.spring.boot.starter.actuator
+    implementation project(':observability')
+    implementation libs.spring.boot.starter.security
+    implementation libs.spring.boot.starter.security.oauth2.resource.server
+    implementation libs.spring.boot.starter.data.redis.reactive
+
+    testImplementation platform(libs.spring.boot.dependencies)
+    testImplementation platform(libs.spring.cloud.dependencies)
+    testImplementation libs.spring.boot.starter.test
+    testImplementation libs.testcontainers.junit.jupiter
+    testImplementation libs.wiremock.standalone
+    testImplementation libs.archunit.junit5
+}
+
+tasks.named('jar') {
+    enabled = false
+}
+
+tasks.withType(Test).configureEach {
+    systemProperty 'keycloak.realm', rootProject.file('deploy/keycloak/realm-export.json').absolutePath
+}
