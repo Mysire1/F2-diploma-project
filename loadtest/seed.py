@@ -1,15 +1,14 @@
 #!/usr/bin/env python3
 import json
 import os
-import subprocess
 import sys
 import uuid
 from datetime import datetime, timedelta, timezone
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
 from crowdinvest_client import api, login
+from keycloak_admin import PROJECT, REALM, connect, docker, ensure_user, kcadm
 
-PROJECT = os.environ.get("COMPOSE_PROJECT_NAME", "crowdinvest")
 USERS = int(os.environ.get("LOADTEST_USERS", "20"))
 USER_PASSWORD = os.environ.get("LOADTEST_PASSWORD", "loadtest-password-2027")
 VERIFIER = "0195f0a0-0000-7000-8000-000000000003"
@@ -24,36 +23,17 @@ AUDIENCES = ["api-gateway", "campaign-service", "matching-engine", "scoring-serv
              "distribution-service"]
 
 
-def docker(*args, stdin=None):
-    return subprocess.run(["docker", "exec", "-i", *args], input=stdin, capture_output=True, text=True, check=False)
-
-
-def kcadm(*args):
-    result = docker(f"{PROJECT}-keycloak-1", "/opt/keycloak/bin/kcadm.sh", *args)
-    return result.returncode, result.stdout + result.stderr
-
-
 def prepare_keycloak(admin_password):
-    code, out = kcadm("config", "credentials", "--server", "http://localhost:8180", "--realm", "master",
-                      "--user", "admin", "--password", admin_password)
-    if code != 0:
-        sys.exit("kcadm login failed: " + out)
+    connect(admin_password)
     mappers = [{"name": "audience-" + a, "protocol": "openid-connect", "protocolMapper": "oidc-audience-mapper",
                 "config": {"included.custom.audience": a, "access.token.claim": "true"}} for a in AUDIENCES]
     client = {"clientId": "loadtest", "enabled": True, "publicClient": True, "standardFlowEnabled": False,
               "directAccessGrantsEnabled": True, "fullScopeAllowed": True, "protocolMappers": mappers}
-    kcadm("create", "clients", "-r", "crowdinvest", "-b", json.dumps(client))
-    users = []
-    for i in range(1, USERS + 1):
-        name = f"lt-investor-{i:02d}"
-        kcadm("create", "users", "-r", "crowdinvest", "-s", "username=" + name, "-s", "enabled=true",
-              "-s", f"email={name}@crowdinvest.local", "-s", "emailVerified=true", "-s", "firstName=Load",
-              "-s", f"lastName=Test{i:02d}")
-        kcadm("set-password", "-r", "crowdinvest", "--username", name, "--new-password", USER_PASSWORD)
-        kcadm("add-roles", "-r", "crowdinvest", "--uusername", name, "--rolename", "investor")
-        _, out = kcadm("get", "users", "-r", "crowdinvest", "-q", "username=" + name, "--fields", "id")
-        users.append({"username": name, "id": json.loads(out)[0]["id"]})
-    return users
+    kcadm("create", "clients", "-r", REALM, "-b", json.dumps(client))
+    for name, role in (("lt-issuer", "issuer"), ("lt-admin", "admin")):
+        ensure_user(name, USER_PASSWORD, role, "Load", role.capitalize())
+    return [ensure_user(f"lt-investor-{i:02d}", USER_PASSWORD, "investor", "Load", f"Test{i:02d}")
+            for i in range(1, USERS + 1)]
 
 
 def campaign(issuer, admin, title, target):
@@ -61,7 +41,7 @@ def campaign(issuer, admin, title, target):
     status, body = api(issuer, "POST", "/api/v1/campaigns", {
         "title": title, "contractType": "REVENUE_SHARE", "targetAmountMinor": target, "sharePriceMinor": SHARE_PRICE,
         "fundingDeadline": deadline, "terms": {"revenueShareBp": 800, "returnCapBp": 15000},
-        "issuer": {"legalName": "ТОВ Навантаження", "regionCode": "UA-80", "industryCode": "10.71",
+        "issuer": {"legalName": "ТОВ Навантаження", "regionCode": "UA-30", "industryCode": "10.71",
                    "foundedOn": "2018-01-15"},
         "stages": [{"title": "Етап", "trancheBp": 10000, "verifierId": VERIFIER}]})
     if status != 201:
@@ -73,7 +53,7 @@ def campaign(issuer, admin, title, target):
     return body["id"]
 
 
-def seed_ledger(users, instrument):
+def seed_ledger(users, instrument, cash=SEED_CASH, shares=SEED_SHARES):
     statements = []
 
     def account(owner, owner_type, account_type, instrument_id, currency):
@@ -97,8 +77,9 @@ def seed_ledger(users, instrument):
     cash_clearing = account(PLATFORM, "PLATFORM", "CLEARING", None, "UAH")
     share_clearing = account(PLATFORM, "PLATFORM", "CLEARING", instrument, None)
     for user in users:
-        transfer(cash_clearing, account(user["id"], "INVESTOR", "CASH", None, "UAH"), SEED_CASH)
-        transfer(share_clearing, account(user["id"], "INVESTOR", "SHARES", instrument, None), SEED_SHARES)
+        transfer(cash_clearing, account(user["id"], "INVESTOR", "CASH", None, "UAH"), cash)
+        if shares > 0:
+            transfer(share_clearing, account(user["id"], "INVESTOR", "SHARES", instrument, None), shares)
     statements.append("COMMIT;")
     result = docker(f"{PROJECT}-ledger-db-1", "psql", "-v", "ON_ERROR_STOP=1", "-U", "ledger", "-d", "ledger",
                     "-q", stdin="\n".join(statements))
@@ -106,9 +87,9 @@ def seed_ledger(users, instrument):
         sys.exit("ledger seeding failed: " + result.stderr)
 
 
-def main(demo_password, admin_password):
+def main(admin_password):
     users = prepare_keycloak(admin_password)
-    issuer, admin = login("issuer", demo_password), login("admin", demo_password)
+    issuer, admin = login("lt-issuer", USER_PASSWORD), login("lt-admin", USER_PASSWORD)
     invest = [campaign(issuer, admin, f"Навантаження {i + 1}", 10_000_000_000) for i in range(INVEST_CAMPAIGNS)]
     spike = campaign(issuer, admin, "Пік", SPIKE_TARGET)
     market = campaign(issuer, admin, "Вторинний ринок", 10_000_000_000)
@@ -122,4 +103,4 @@ def main(demo_password, admin_password):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1], sys.argv[2])
+    main(sys.argv[-1])

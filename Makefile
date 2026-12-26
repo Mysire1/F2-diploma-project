@@ -1,6 +1,6 @@
 COMPOSE := docker compose --project-directory deploy -f deploy/docker-compose.yml
 
-.PHONY: artifacts up down logs ps
+.PHONY: artifacts up down logs ps demo
 
 deploy/.env:
 	cp deploy/.env.example deploy/.env
@@ -20,3 +20,6 @@ logs:
 
 ps:
 	$(COMPOSE) ps
+
+demo:
+	@set -a; . deploy/.env; set +a; python3 tools/demo_data.py "$$DEMO_USER_PASSWORD" "$$KEYCLOAK_ADMIN_PASSWORD"
