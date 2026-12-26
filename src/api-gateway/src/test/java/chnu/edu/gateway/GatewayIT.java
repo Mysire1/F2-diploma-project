@@ -13,10 +13,16 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import com.github.tomakehurst.wiremock.verification.LoggedRequest;
 import java.io.IOException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.WebSocket;
+import java.net.http.WebSocketHandshakeException;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
@@ -245,10 +251,12 @@ class GatewayIT {
     @Test
     @DisplayName("SRS-NFR-SEC-04: unauthenticated webhook traffic is limited to 10 req/s per IP")
     void limitsUnauthenticatedRateByIp() {
-        List<Integer> statuses = statuses(25, 25, HttpMethod.POST, "/api/v1/webhooks/payments", null);
+        long started = System.nanoTime();
+        List<Integer> statuses = statuses(100, 25, HttpMethod.POST, "/api/v1/webhooks/payments", null);
+        long seconds = Duration.ofNanos(System.nanoTime() - started).toSeconds() + 2;
 
-        assertThat(statuses).contains(429);
-        assertThat(statuses.stream().filter(s -> s == 200).count()).isLessThanOrEqualTo(15);
+        assertThat(statuses).contains(200, 429);
+        assertThat(statuses.stream().filter(s -> s == 200).count()).isLessThanOrEqualTo(10 + 10 * seconds);
     }
 
     @Test
@@ -268,6 +276,26 @@ class GatewayIT {
                 .header("Access-Control-Request-Method", "POST")
                 .exchange()
                 .expectStatus().isForbidden();
+    }
+
+    @Test
+    @DisplayName("SRS-FUN-20: the WebSocket handshake is accepted only from the Web UI origin")
+    void allowsWebSocketOnlyForWebUi() {
+        assertThat(openWebSocket(TestSupport.WEB_UI)).succeedsWithin(Duration.ofSeconds(10));
+        assertThat(openWebSocket("https://evil.example")).failsWithin(Duration.ofSeconds(10))
+                .withThrowableOfType(ExecutionException.class)
+                .havingCause()
+                .isInstanceOfSatisfying(WebSocketHandshakeException.class,
+                        e -> assertThat(e.getResponse().statusCode()).isEqualTo(403));
+    }
+
+    private CompletableFuture<WebSocket> openWebSocket(String origin) {
+        return HttpClient.newHttpClient().newWebSocketBuilder()
+                .header("Origin", origin)
+                .subprotocols("bearer", TestSupport.token(UUID.randomUUID().toString()))
+                .buildAsync(URI.create("ws://localhost:" + port + "/ws/v1/instruments/" + ID + "/executions"),
+                        new WebSocket.Listener() {
+                        });
     }
 
     @Test
