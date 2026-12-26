@@ -1,0 +1,171 @@
+name: Security
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  schedule:
+    - cron: "0 5 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: security-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GITLEAKS_IMAGE: zricethezav/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f
+  TRIVY_IMAGE: aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+  SERVICES: api-gateway campaign-service distribution-service ledger-service matching-engine notification-service portfolio-service psp-stub scoring-service web-ui
+
+jobs:
+  gitleaks:
+    name: Secrets (Gitleaks)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout full history
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Scan commits for secrets
+        run: |
+          docker run --rm --user "$(id -u):$(id -g)" -v "$PWD:/repo" "$GITLEAKS_IMAGE" \
+            git /repo --redact --no-banner --exit-code 1
+
+  dependency-check:
+    name: Dependencies (OWASP Dependency-Check, CVSS >= 9 blocks)
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up JDK 21 (Temurin)
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Restore the NVD database
+        uses: actions/cache@v6
+        with:
+          path: ~/.gradle/dependency-check-data
+          key: nvd-${{ github.run_id }}
+          restore-keys: nvd-
+
+      - name: Analyse runtime dependencies
+        env:
+          NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
+        run: ./gradlew dependencyCheckAggregate --no-daemon
+
+      - name: Upload the report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: dependency-check-report
+          path: build/reports/dependency-check-report.*
+          if-no-files-found: warn
+
+  images:
+    name: Images (Trivy, Critical blocks; GHCR on main)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Set up JDK 21 (Temurin)
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: src/web-ui/package-lock.json
+
+      - name: Build jars and the web interface
+        run: |
+          ./gradlew bootJar --no-daemon
+          cd src/web-ui && npm ci && npm run build
+
+      - name: Build images
+        run: docker compose --project-directory deploy -f deploy/docker-compose.yml build
+
+      - name: Scan images for critical vulnerabilities
+        run: |
+          for service in $SERVICES; do
+            echo "::group::$service"
+            docker run --rm -v /var/run/docker.sock:/var/run/docker.sock -v trivy-cache:/root/.cache \
+              "$TRIVY_IMAGE" image --severity CRITICAL --ignore-unfixed --exit-code 1 --no-progress \
+              "crowdinvest-${service}:latest"
+            echo "::endgroup::"
+          done
+
+      - name: Log in to GHCR
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Publish images to GHCR
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          owner="$(echo "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')"
+          for service in $SERVICES; do
+            for tag in "${{ github.sha }}" latest; do
+              docker tag "crowdinvest-${service}:latest" "ghcr.io/${owner}/crowdinvest-${service}:${tag}"
+              docker push "ghcr.io/${owner}/crowdinvest-${service}:${tag}"
+            done
+          done
+
+  sonar:
+    name: Static analysis (SonarCloud Quality Gate)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+    steps:
+      - name: Report a missing token
+        if: env.SONAR_TOKEN == ''
+        run: echo "::notice::SONAR_TOKEN is not configured; SonarCloud analysis is skipped"
+
+      - name: Checkout full history
+        if: env.SONAR_TOKEN != ''
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Set up JDK 21 (Temurin)
+        if: env.SONAR_TOKEN != ''
+        uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Gradle
+        if: env.SONAR_TOKEN != ''
+        uses: gradle/actions/setup-gradle@v6
+
+      - name: Build, test and analyse
+        if: env.SONAR_TOKEN != ''
+        run: ./gradlew build sonar --no-daemon

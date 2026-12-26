@@ -1,0 +1,6 @@
+apiVersion: v2
+name: crowdinvest
+description: Crowdinvesting and forward contracts platform with an order matching engine
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
