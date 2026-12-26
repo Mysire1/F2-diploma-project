@@ -37,6 +37,8 @@
 
 Зведений документ Розділу 1 (Google Docs, доступ для коментування): [F2_Diploma_Chapter1_Сможевських](https://docs.google.com/document/d/1NTzoKDwhbMKrd4k_4j15I7UXwohfKKIXu6U3mUsPsLU/edit?usp=sharing)
 
+Повний документ збирає скрипт `tools/build_thesis.sh` (потрібен лише Docker і Python 3); результат – `build/thesis/F2_Diploma_Сможевських.docx`. Після відкриття у Word слід оновити поле змісту (F9) і додати титульний аркуш за шаблоном кафедри.
+
 ## Контроль якості документації
 
 Кожен Pull Request у `main`, що змінює `docs/`, перевіряється конвеєром [Docs Quality Gate](../.github/workflows/docs-linter.yml): `markdownlint-cli2` з правилами [.markdownlint.json](../.markdownlint.json). Локальна перевірка: `npx markdownlint-cli2@0.23.3 "docs/**/*.md"`.
