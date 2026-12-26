@@ -14,7 +14,7 @@
 | SRS-FUN-04 | T | `CampaignServiceIT` (паралельні інвестиції), k6 `spike-invest.js` | Сума інвестицій не перевищує ціль; у сценарії 10 000 запитів — 0 перепідписок | Виконано |
 | SRS-FUN-05 | T | `InvestmentSagaIT`, `InvestmentSagaSystemTest`, `rel03.py` | Відмова платежу, дедлайн і скасування звільняють резерв і компенсують Saga | Виконано |
 | SRS-FUN-06 | T | `ScoringModelTest`, `AssessmentTest`, `ScoringServiceIT` | Бальна модель рахує рейтинг з п'яти факторів, включно з воєнним ризиком регіону | Виконано |
-| SRS-FUN-07 | T, A | `ReturnSimulationTest`, `AssessmentTest`, JMH | Результат відтворюваний за фіксованого seed; p95 моделювання 0,444 мс | Виконано |
+| SRS-FUN-07 | T, A | `ReturnSimulationTest`, `AssessmentTest`, JMH | Результат відтворюваний за фіксованого seed; p95 моделювання 0,454 мс | Виконано |
 | SRS-FUN-08 | T | `PortfolioDomainTest`, `PortfolioServiceIT` | Профіль ризику визначається за опитувальником з п'яти питань | Виконано |
 | SRS-FUN-09 | T | `PortfolioDomainTest` (jqwik), `PortfolioServiceIT` | Пропозиція розподіляє суму між кампаніями відповідно до профілю; Σ часток = сума | Виконано |
 | SRS-FUN-10 | T, A | `JournalEntryTest`, `LedgerReservationsIT`, SQL-інваріант після експериментів | Кожен рух — запис із проводками, що в сумі дають 0; база відхиляє незбалансований запис | Виконано |
@@ -35,11 +35,11 @@
 | --- | --- | --- | --- | --- |
 | SRS-NFR-PERF-01 | T | k6 `load-invest.js`, 500 RPS, 10 хв | Без експорту trace: p95 123,8 мс, p99 1285,5 мс, 5xx 0 %. З повною телеметрією: p95 2328,3 мс, p99 3642,2 мс | Частково |
 | SRS-NFR-PERF-02 | T | k6 `spike-invest.js`, SQL-звірка | 10 000 запитів за 60 с: 5000 прийнято, 5000 відхилено з 422, 0 перепідписок, 5xx 0 % | Виконано |
-| SRS-NFR-PERF-03 | T | JMH `MatchingEngineBenchmark` | 4 623 365 заявок/с; p99 0,667 мкс | Виконано |
-| SRS-NFR-PERF-04 | T | k6 `load-orders.js`, 200 заявок/с, 5 хв | p95 583,8 мс; 6,6 % відповідей 503 через розмикання Circuit Breaker | Не виконано |
-| SRS-NFR-PERF-05 | T, A | JMH Монте-Карло | p95 0,444 мс на 10 000 сценаріїв | Виконано |
+| SRS-NFR-PERF-03 | T | JMH `MatchingEngineBenchmark` | 4,39 млн заявок/с; p99 0,584 мкс (фінальна версія коду) | Виконано |
+| SRS-NFR-PERF-04 | T | k6 `load-orders.js`, 200 заявок/с, 5 хв | p95 583,8 мс; 6,6 % відповідей 503 | Не виконано |
+| SRS-NFR-PERF-05 | T, A | JMH Монте-Карло | p95 0,454 мс на 10 000 сценаріїв (фінальна версія коду) | Виконано |
 | SRS-NFR-PERF-06 | D | Docker Compose з лімітами | Сервіси працюють з `cpus: 1` і `mem_limit: 768m`; у цих лімітах PERF-02 виконано, PERF-01 — частково, PERF-04 — ні | Частково |
-| SRS-NFR-SCAL-01 | D | Helm-чарт, minikube | HPA від 2 реплік з порогом CPU 70 % створюються й показують завантаження; зростання реплік під навантаженням не демонструвалося (віха M7.4) | Частково |
+| SRS-NFR-SCAL-01 | D | Helm-чарт, minikube, k6 `hpa.js` | За CPU 193 % і 135 % від запиту HPA збільшив API Gateway і Campaign Service з 2 до 4 реплік | Виконано |
 | SRS-NFR-SCAL-02 | T | `JournalRecoveryIT` | Книги розподіляються між розділами журналу за ключем інструмента | Виконано |
 | SRS-NFR-REL-01 | T, A | `LedgerReservationsIT`, `InvestmentSagaIT`, `TradeSettlementIT`, SQL-інваріанти після k6 і експериментів надійності | Сума проводок = 0, баланси рахунків дорівнюють сумам проводок | Виконано |
 | SRS-NFR-REL-02 | T | `InvestmentSagaIT`, `TradeSettlementIT`, `CampaignServiceIT`, `rel02.py` | 101 штучний дублікат (10 % записів чотирьох топіків) не змінив жодного лічильника | Виконано |
@@ -66,8 +66,8 @@
 
 | Статус | Кількість вимог |
 | --- | --- |
-| Виконано | 40 |
-| Частково | 6 |
+| Виконано | 41 |
+| Частково | 5 |
 | Не виконано | 1 |
 | Не реалізовано | 1 |
 
@@ -75,7 +75,7 @@
 
 - **SRS-NFR-PERF-01 і SRS-NFR-PERF-04.** Основна причина — паузи Serial GC за ліміту 1 CPU. Також не виконуються одночасно 100 % трасування і цільова затримка (підрозділ 3.12.2).
 - **SRS-NFR-COMP-01.** Персональні дані поза Keycloak не зберігаються.
-- **SRS-NFR-PERF-01, SRS-NFR-PERF-06, SRS-NFR-SEC-03, SRS-NFR-REL-05, SRS-NFR-SCAL-01, SRS-NFR-QUAL-01.** Перевірено частково з причин, наведених у таблиці.
+- **SRS-NFR-PERF-01, SRS-NFR-PERF-06, SRS-NFR-SEC-03, SRS-NFR-REL-05, SRS-NFR-QUAL-01.** Перевірено частково з причин, наведених у таблиці.
 
 ## Артефакти
 
@@ -89,3 +89,5 @@
 | `experiments/2026-12-25-observability/` | Наскрізний trace UC-01, доставка сповіщення |
 | `experiments/2026-12-25-load/` | Навантажувальні експерименти k6 |
 | `experiments/2026-12-26-reliability/` | Експерименти надійності |
+| `experiments/2026-12-26-jmh-final-matching/`, `experiments/2026-12-26-jmh-final-montecarlo/` | JMH на фінальній версії коду |
+| `experiments/2026-12-26-hpa/` | Масштабування HPA й дія NetworkPolicy |
