@@ -1,0 +1,9 @@
+metric,value
+basebackup_seconds,0
+recovery_target_time,2026-12-26 00:33:33.010357+00
+restore_to_promotion_seconds,3
+markers_after_restore,"1"
+journal_entries_at_target,238
+journal_entries_after_restore,238
+unbalanced_entries,0
+postings_sum,0

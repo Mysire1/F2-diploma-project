@@ -1,0 +1,91 @@
+spring:
+  application:
+    name: portfolio-service
+  jackson:
+    deserialization:
+      fail-on-unknown-properties: true
+    default-property-inclusion: non_null
+  threads:
+    virtual:
+      enabled: true
+  datasource:
+    url: jdbc:postgresql://${PORTFOLIO_DB_HOST:localhost}:${PORTFOLIO_DB_PORT:5437}/${PORTFOLIO_DB_NAME:portfolio}
+    username: ${PORTFOLIO_DB_USER:portfolio}
+    password: ${PORTFOLIO_DB_PASSWORD:change-me}
+  security:
+    oauth2:
+      client:
+        registration:
+          scoring:
+            provider: keycloak
+            client-id: ${PORTFOLIO_CLIENT_ID:portfolio-service}
+            client-secret: ${PORTFOLIO_CLIENT_SECRET:change-me}
+            authorization-grant-type: client_credentials
+        provider:
+          keycloak:
+            token-uri: ${KEYCLOAK_REALM_URL:${KEYCLOAK_ISSUER:http://localhost:8180/realms/crowdinvest}}/protocol/openid-connect/token
+
+server:
+  port: ${SERVER_PORT:8084}
+  error:
+    include-stacktrace: never
+    include-message: never
+
+management:
+  tracing:
+    sampling:
+      probability: 1.0
+    export:
+      enabled: ${OTEL_EXPORT_ENABLED:false}
+  logging:
+    export:
+      otlp:
+        enabled: ${OTEL_EXPORT_ENABLED:false}
+  opentelemetry:
+    tracing:
+      export:
+        otlp:
+          endpoint: ${OTEL_COLLECTOR_URL:http://localhost:4318}/v1/traces
+    logging:
+      export:
+        otlp:
+          endpoint: ${OTEL_COLLECTOR_URL:http://localhost:4318}/v1/logs
+  otlp:
+    metrics:
+      export:
+        enabled: ${OTEL_EXPORT_ENABLED:false}
+        url: ${OTEL_COLLECTOR_URL:http://localhost:4318}/v1/metrics
+        step: 15s
+        base-time-unit: seconds
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+
+logging:
+  structured:
+    format:
+      console: ecs
+
+portfolio:
+  security:
+    issuer: ${KEYCLOAK_ISSUER:http://localhost:8180/realms/crowdinvest}
+    audience: ${JWT_AUDIENCE:portfolio-service}
+    public-key-location: ${JWT_PUBLIC_KEY_LOCATION:}
+    jwk-set-uri: ${KEYCLOAK_REALM_URL:${KEYCLOAK_ISSUER:http://localhost:8180/realms/crowdinvest}}/protocol/openid-connect/certs
+  scoring:
+    base-url: ${SCORING_BASE_URL:http://localhost:8083}
+    client-registration: scoring
+
+observability:
+  logs:
+    otlp:
+      enabled: ${OTEL_EXPORT_ENABLED:false}

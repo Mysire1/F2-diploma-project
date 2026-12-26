@@ -1,0 +1,24 @@
+x-metrics-only: &metrics-only
+  MANAGEMENT_TRACING_EXPORT_ENABLED: "false"
+  MANAGEMENT_LOGGING_EXPORT_OTLP_ENABLED: "false"
+  OBSERVABILITY_LOGS_OTLP_ENABLED: "false"
+
+services:
+  api-gateway:
+    environment: *metrics-only
+  campaign-service:
+    environment: *metrics-only
+  ledger-service:
+    environment: *metrics-only
+  matching-engine:
+    environment: *metrics-only
+  scoring-service:
+    environment: *metrics-only
+  portfolio-service:
+    environment: *metrics-only
+  distribution-service:
+    environment: *metrics-only
+  notification-service:
+    environment: *metrics-only
+  psp-stub:
+    environment: *metrics-only

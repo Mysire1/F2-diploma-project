@@ -1,0 +1,99 @@
+{{- $ctx := dict "root" . "name" "web-ui" }}
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "crowdinvest.name" $ctx }}
+  labels:
+    {{- include "crowdinvest.labels" $ctx | nindent 4 }}
+data:
+  default.conf: |
+    server {
+        listen 8080;
+        server_name _;
+        root /usr/share/nginx/html;
+        add_header Content-Security-Policy "default-src 'self'; connect-src 'self' wss: {{ .Values.publicUrls.keycloak }}; frame-ancestors 'none'" always;
+        add_header X-Content-Type-Options "nosniff" always;
+        add_header Referrer-Policy "no-referrer" always;
+        location /internal/ {
+            return 404;
+        }
+        location = /config.js {
+            alias /etc/crowdinvest/config.js;
+        }
+        location / {
+            try_files $uri /index.html;
+        }
+    }
+  config.js: |
+    window.__CROWDINVEST__ = { oidcAuthority: {{ printf "%s/realms/crowdinvest" .Values.publicUrls.keycloak | quote }}, oidcClientId: "web-ui" };
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "crowdinvest.name" $ctx }}
+  labels:
+    {{- include "crowdinvest.labels" $ctx | nindent 4 }}
+spec:
+  replicas: {{ .Values.webUi.replicas }}
+  selector:
+    matchLabels:
+      {{- include "crowdinvest.selector" $ctx | nindent 6 }}
+  template:
+    metadata:
+      labels:
+        {{- include "crowdinvest.labels" $ctx | nindent 8 }}
+    spec:
+      automountServiceAccountToken: false
+      {{- include "crowdinvest.podSecurity" . | nindent 6 }}
+      containers:
+        - name: web-ui
+          image: {{ include "crowdinvest.image" $ctx }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          ports:
+            - name: http
+              containerPort: {{ .Values.webUi.port }}
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+          livenessProbe:
+            httpGet:
+              path: /
+              port: http
+          resources:
+            requests:
+              cpu: 50m
+              memory: 32Mi
+            limits:
+              cpu: 500m
+              memory: 64Mi
+          {{- include "crowdinvest.containerSecurity" . | nindent 10 }}
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: config
+              mountPath: /etc/nginx/conf.d/default.conf
+              subPath: default.conf
+            - name: config
+              mountPath: /etc/crowdinvest/config.js
+              subPath: config.js
+      volumes:
+        - name: tmp
+          emptyDir: {}
+        - name: config
+          configMap:
+            name: {{ include "crowdinvest.name" $ctx }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ include "crowdinvest.name" $ctx }}
+  labels:
+    {{- include "crowdinvest.labels" $ctx | nindent 4 }}
+spec:
+  selector:
+    {{- include "crowdinvest.selector" $ctx | nindent 4 }}
+  ports:
+    - name: http
+      port: {{ .Values.webUi.port }}
+      targetPort: http
