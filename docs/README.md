@@ -32,7 +32,7 @@
 | [publication/theses.md](publication/theses.md) | Тези доповіді (чернетка до вибору конференції) |
 | [defense/demo-script.md](defense/demo-script.md) | Сценарій демонстрації на 5–7 хв |
 | [defense/qa.md](defense/qa.md) | Імовірні запитання комісії |
-| [ROADMAP.md](ROADMAP.md) | План реалізації етапів 4–9: віхи M4.1–M9.3 з критеріями готовності |
+| [ROADMAP.md](ROADMAP.md) | План реалізації етапів 4–9: віхи M4.1–M9.3 (зокрема M6.6) з критеріями готовності |
 | [WRITING_GUIDE.md](WRITING_GUIDE.md) | Правила тексту пояснювальної записки |
 
 ## Зведений документ пояснювальної записки

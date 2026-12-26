@@ -378,7 +378,7 @@ flowchart TB
 
 ### 2.4.2. Автентифікація
 
-- **Користувачі.** OpenID Connect, Authorization Code Flow із PKCE (S256) [33] через Keycloak ([SRS-NFR-SEC-01](srs.md#srs-nfr-sec-01)). Access token — JWT, підписаний RS256, строк дії 5 хв; refresh token — 30 хв з ротацією при кожному використанні: повторне використання старого refresh token анулює всю сесію. Web UI зберігає токени в пам'яті вкладки, а не в `localStorage`, тому вони недоступні після закриття вкладки й не зберігаються на диску.
+- **Користувачі.** OpenID Connect, Authorization Code Flow із PKCE (S256) [33] через Keycloak ([SRS-NFR-SEC-01](srs.md#srs-nfr-sec-01)). Access token — JWT, підписаний RS256, строк дії 5 хв; refresh token — 30 хв з ротацією при кожному використанні: повторне використання старого refresh token анулює всю сесію. Web UI зберігає токени в пам'яті вкладки, а не в `localStorage`, тому вони недоступні після закриття вкладки й не зберігаються на диску. Після оновлення сторінки вебінтерфейс отримує нові токени через чинну сесію Keycloak (`prompt=none`), а в `sessionStorage` зберігає лише ознаку, що вхід уже виконано.
 - **Паролі.** Політика realm Keycloak: `hashAlgorithm(argon2)` — Argon2id, 7168 КіБ пам'яті, 5 ітерацій, паралелізм 1, довжина хешу 32 байти (відповідає мінімальній конфігурації OWASP Password Storage Cheat Sheet); мінімальна довжина пароля 12 символів, перевірка на збіг з іменем користувача.
 - **Підбір паролів.** Brute Force Detection у Keycloak: після 5 невдалих спроб тимчасове блокування облікового запису на 60 с із подвоєнням інтервалу при наступних серіях, максимум 15 хв.
 - **Другий фактор.** TOTP обов'язковий для ролей `issuer`, `verifier`, `admin`, бо їхні дії призводять до руху коштів або змін прав.
@@ -498,7 +498,7 @@ flowchart TB
 | API-INT-01 | `POST` | `/internal/v1/reservations` | body `CreateReservationRequest {orderId: uuid, ownerId: uuid, instrumentId: uuid, side: BUY/SELL, amount: int64}` | Зарезервувати кошти або частки під заявку (`createReservation`) | Ledger & Escrow Service | service | 200, 201, 400, 401, 403, 413, 422, 500, 503 |
 | API-INT-02 | `DELETE` | `/internal/v1/reservations/{orderId}` | path `orderId: uuid` | Звільнити резерв заявки (`releaseReservation`) | Ledger & Escrow Service | service | 200, 400, 401, 403, 404, 409, 500 |
 | API-REQ-08 | `PUT` | `/api/v1/campaigns/{campaignId}/scoring-profile` | path `campaignId: uuid`; body `ScoringProfileRequest {foundedOn: date, annualRevenueMinor: int64 ≥ 0, industryCode: КВЕД, regionCode: UA-NN, targetReturnBp: 0..10000, returnCapBp: 10000..50000}` | Зберегти дані бізнесу для скорингу (`putScoringProfile`) | Scoring Service | admin | 200, 400, 401, 403, 413, 429, 500 |
-| API-REQ-09 | `GET` | `/api/v1/campaigns/{campaignId}/assessment` | path `campaignId: uuid` | Рейтинг і результати моделювання Монте-Карло (`getCampaignAssessment`) | Scoring Service | investor, issuer, admin | 200, 400, 401, 403, 404, 429, 500, 503 |
+| API-REQ-09 | `GET` | `/api/v1/campaigns/{campaignId}/assessment` | path `campaignId: uuid` | Рейтинг, результати моделювання Монте-Карло і ризики регіону (`getCampaignAssessment`, IM-27) | Scoring Service | investor, issuer, admin | 200, 400, 401, 403, 404, 429, 500, 503 |
 | API-REQ-10 | `GET` | `/api/v1/risk-questionnaire` | — | Опитувальник профілю ризику (`getRiskQuestionnaire`) | Portfolio Service | investor | 200, 401, 403, 429, 500 |
 | API-REQ-11 | `GET`, `PUT` | `/api/v1/risk-profile` | body `RiskAnswers {answers: int32[5], 1..3}` для `PUT` | Отримати або визначити профіль ризику (`getRiskProfile`, `putRiskProfile`) | Portfolio Service | investor | 200, 400, 401, 403, 404, 413, 429, 500 |
 | API-REQ-12 | `POST` | `/api/v1/portfolio-proposals` | body `PortfolioProposalRequest {amountMinor: int64, 100000..100000000}` | Пропозиція розподілу суми між кампаніями (`createPortfolioProposal`) | Portfolio Service | investor | 200, 400, 401, 403, 413, 422, 429, 500, 503 |
@@ -508,7 +508,7 @@ flowchart TB
 | API-INT-04 | `GET` | `/internal/v1/instruments/{instrumentId}/holders` | path `instrumentId: uuid`; query `asOf: date-time` | Реєстр власників часток на момент часу (`getHolderRegister`) | Ledger & Escrow Service | service | 200, 400, 401, 403, 500 |
 | API-REQ-15 | `POST` | `/api/v1/campaigns` | body `CreateCampaignRequest {title, contractType: FORWARD/REVENUE_SHARE, targetAmountMinor: int64, sharePriceMinor: int64, fundingDeadline: date-time, terms: ContractTerms, issuer: IssuerProfileRequest, stages: StagePlan[1..10]}` | Створити кампанію в стані `DRAFT` (`createCampaign`, IM-24) | Campaign Service | issuer | 201, 400, 401, 403, 413, 422, 429, 500 |
 | API-REQ-16 | `GET` | `/api/v1/campaigns` | query `limit`, `cursor`, `status: CampaignStatus` | Список кампаній; чернетки бачать лише їхній емітент і адміністратор (`listCampaigns`, IM-24) | Campaign Service | investor, issuer, verifier, admin | 200, 400, 401, 403, 429, 500 |
-| API-REQ-17 | `GET` | `/api/v1/campaigns/{campaignId}` | path `campaignId: uuid` | Картка кампанії з умовами й етапами (`getCampaign`, IM-24) | Campaign Service | investor, issuer, verifier, admin | 200, 400, 401, 403, 404, 429, 500 |
+| API-REQ-17 | `GET` | `/api/v1/campaigns/{campaignId}` | path `campaignId: uuid` | Картка кампанії з даними бізнесу, умовами й етапами (`getCampaign`, IM-24, IM-27) | Campaign Service | investor, issuer, verifier, admin | 200, 400, 401, 403, 404, 429, 500 |
 | API-REQ-18 | `POST` | `/api/v1/campaigns/{campaignId}/transitions` | body `CampaignTransitionRequest {targetStatus: CampaignStatus, reason: string(≤500)}` | Перехід кампанії за скінченним автоматом (`transitionCampaign`, IM-24) | Campaign Service | admin | 200, 400, 401, 403, 404, 409, 413, 429, 500 |
 | API-REQ-19 | `PUT` | `/api/v1/campaigns/{campaignId}/stages/{stageId}/submission` | path `campaignId: uuid`, `stageId: uuid` | Подати етап робіт на перевірку (`submitStage`, IM-24) | Campaign Service | issuer (емітент кампанії) | 200, 400, 401, 403, 404, 409, 429, 500 |
 
@@ -562,7 +562,7 @@ flowchart TB
 | Максимальний розмір тіла | 16 КіБ; більший запит — 413 | API Gateway (RequestSize), Ledger для внутрішніх запитів |
 | Пагінація | Курсорна; `limit` 1..100, за замовчуванням 20; курсор кодує `(createdAt, id)` останнього елемента | API-REQ-02 |
 | Ліміт частоти | 100 запитів/с на `sub`; 20 запитів/с для API-REQ-05; 10 запитів/с на IP без токена | API Gateway |
-| CORS | Лише origin Web UI: `https://app.crowdinvest.local`, локально `http://localhost:5173` (IM-23); без credentials | API Gateway |
+| CORS | Лише origin Web UI: `https://app.crowdinvest.local`, локально `http://localhost:5173` (IM-23); без credentials; той самий перелік діє для рукостискання WebSocket (IM-28) | API Gateway |
 | Тайм-аути | 2 с для синхронних міжсервісних викликів; 30 с на запит на Gateway | Клієнти Resilience4j, API Gateway |
 | Конфіденційні дані в URL | Заборонені; у шляхах лише UUID, токени лише в заголовках | Усі маршрути |
 
@@ -1557,6 +1557,9 @@ erDiagram
     int expected_return_bp
     int loss_probability_bp
     int value_at_risk_95_bp
+    int adverse_weather_probability_bp
+    int mined_area_share_bp
+    int distance_to_combat_zone_km
     timestamptz computed_at
   }
   RISK_PROFILES {
@@ -1586,7 +1589,7 @@ erDiagram
 
 ## 2.8. Інтеграційний аудит та висновок про готовність архітектури до реалізації
 
-Проведено перехресну звірку схем даних (2.7), контрактів API (2.5), сценаріїв прецедентів і алгоритмів (2.6). Під час першої звірки виявлено та усунено розбіжності IM-1–IM-5; під час специфікації прецедентів і топології маршрутів — IM-6–IM-9; під час реалізації (Розділ 3) — IM-10–IM-26.
+Проведено перехресну звірку схем даних (2.7), контрактів API (2.5), сценаріїв прецедентів і алгоритмів (2.6). Під час першої звірки виявлено та усунено розбіжності IM-1–IM-5; під час специфікації прецедентів і топології маршрутів — IM-6–IM-9; під час реалізації (Розділ 3) — IM-10–IM-28.
 
 Результати звірки наведено в таблиці 2.37.
 
@@ -1620,3 +1623,5 @@ erDiagram
 | IM-24 | Для прецедентів «Створити кампанію», «Модерувати кампанію» і подання етапу робіт на перевірку не було операцій API: вимоги [SRS-FUN-01](srs.md#srs-fun-01)–[SRS-FUN-03](srs.md#srs-fun-03) реалізовано лише в доменному шарі Campaign Service, а вебінтерфейс (віха M6.1) не мав звідки отримати список і картку кампанії; не було визначено, хто переводить етап у стан `SUBMITTED` | C4 L2 ↔ 2.5.1 ↔ 2.6 ↔ 2.7.2 ↔ SRS-FUN-01–03, SRS-FUN-12 | Під час реалізації віхи M6.1 додано API-REQ-15–API-REQ-19: емітент створює кампанію в стані `DRAFT` з умовами контракту, профілем емітента і планом етапів (сума траншів 10 000 б. п., верифікатор не може бути емітентом); адміністратор переводить кампанію між станами за скінченним автоматом; усі ролі бачать список і картку кампаній, крім чужих чернеток; емітент подає етап на перевірку, коли кампанія в стані `ESCROW` або `STAGES_IN_PROGRESS`. Ідентифікатор інструмента вторинного ринку дорівнює ідентифікатору кампанії |
 | IM-25 | За 2.4.3 NetworkPolicy мала дозволяти трафік до `/internal/v1/reservations` лише від подів Matching Engine Service. NetworkPolicy Kubernetes фільтрує трафік за подами й портами, а не за шляхами HTTP; крім того, той самий порт Ledger & Escrow Service приймає API-INT-04 від Distribution Service і вебхук платіжного провайдера від API Gateway | 2.4.3 ↔ 2.5.1 ↔ 2.5.3 ↔ Helm-чарт | Під час реалізації віхи M6.4 NetworkPolicy для Ledger & Escrow Service дозволяє вхідні з'єднання лише від Matching Engine Service, Distribution Service і API Gateway; решта подів простору імен відхиляється політикою за замовчуванням. Розмежування внутрішніх шляхів забезпечують роль `service` у токені й відповідь 404 на `/internal/**` в API Gateway |
 | IM-26 | Проєкт спостережуваності не визначав: чи продовжує API Gateway `traceparent`, отриманий від зовнішнього клієнта; як зберегти один trace UC-01, якщо платіж у провайдера запитує планувальник Saga, а підтвердження надходить вебхуком; з якого джерела Alertmanager отримує кількість відповідей 403 і 404 для одного `sub` (2.4.8) | 2.4.1 (B1) ↔ 2.4.8 ↔ 2.5.2 (DF-1) ↔ 2.7 (`saga_instances.payload`) ↔ SRS-NFR-OBS-01, SRS-NFR-OBS-02 | Під час реалізації віхи M6.5 API Gateway продовжує trace коректного вхідного `traceparent` (так вебхук імітатора провайдера лишається в trace UC-01), а без нього починає новий; ідентифікатор трасування повертається в полі `traceId` відповідей про помилки. Outbox зберігає `traceparent` запиту в стовпці `traceparent`, а `OutboxRelay` публікує подію в span, дочірньому до цього контексту. Saga інвестування зберігає `traceparent` у `payload` і продовжує trace під час запиту платежу; імітатор провайдера передає його у вебхуку. Кількість відповідей 403 і 404 на ендпоінтах з ідентифікаторами рахує API Gateway метрикою `gateway_security_denials_total` з міткою `sub`, а логи з `trace_id` зберігаються в Loki |
+| IM-27 | Відповіді з даними кампанії не містили відомостей про бізнес (назва, регіон, вид діяльності), а оцінка кампанії — вихідних даних про ризики регіону, тому інвестор бачив лише клас рейтингу без пояснення воєнного ризику. Код регіону в 2.7.6 визначено за ISO 3166-2, але фікстури й тести використовували коди `UA-73` і `UA-80`, яких у цьому стандарті немає, а дані про ризики були лише для шести регіонів | API-REQ-09, API-REQ-16, API-REQ-17 ↔ 2.7.6 ↔ SRS-FUN-06 | Під час реалізації віхи M6.6 до `CampaignSummary` і `CampaignDetails` додано `issuer`, до `CampaignAssessment` — необов'язкове поле `regionRisk`; значення зберігаються в `assessments` (міграція `V2`). Коди регіонів приведено до ISO 3166-2, фікстури містять умовні значення для 25 регіонів |
+| IM-28 | API Gateway відхиляв з кодом 403 підключення до API-WS-01 зі сторінки вебінтерфейсу: Spring Cloud Gateway перевіряє заголовок `Origin` рукостискання WebSocket і за замовчуванням приймає лише власну адресу. Попередні перевірки підключалися без заголовка `Origin` або безпосередньо до рушія | 2.4.6 ↔ API-WS-01 ↔ 2.5.3 | Під час реалізації віхи M6.6 перелік дозволених адрес вебінтерфейсу (`WEB_UI_ORIGINS`) застосовано і до рукостискання WebSocket; інтеграційний тест перевіряє дозволену й сторонню адреси |
