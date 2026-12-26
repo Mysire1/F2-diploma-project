@@ -1,0 +1,89 @@
+{
+ "dependencies": 239,
+ "findings": [
+  {
+   "file": "opentelemetry-api-1.68.0.jar",
+   "cve": "CVE-2026-54285",
+   "severity": "MEDIUM",
+   "cvss": 5.3
+  },
+  {
+   "file": "opentelemetry-api-incubator-1.68.0-alpha.jar",
+   "cve": "CVE-2026-54285",
+   "severity": "MEDIUM",
+   "cvss": 5.3
+  },
+  {
+   "file": "opentelemetry-common-1.68.0.jar",
+   "cve": "CVE-2026-54285",
+   "severity": "MEDIUM",
+   "cvss": 5.3
+  },
+  {
+   "file": "opentelemetry-context-1.68.0.jar",
+   "cve": "CVE-2026-54285",
+   "severity": "MEDIUM",
+   "cvss": 5.3
+  },
+  {
+   "file": "opentelemetry-exporter-common-1.68.0.jar",
+   "cve": "CVE-2026-54285",
+   "severity": "MEDIUM",
+   "cvss": 5.3
+  },
+  {
+   "file": "opentelemetry-exporter-otlp-1.68.0.jar",
+   "cve": "CVE-2026-54285",
+   "severity": "MEDIUM",
+   "cvss": 5.3
+  },
+  {
+   "file": "opentelemetry-exporter-otlp-common-1.68.0.jar",
+   "cve": "CVE-2026-54285",
+   "severity": "MEDIUM",
+   "cvss": 5.3
+  },
+  {
+   "file": "opentelemetry-exporter-sender-okhttp-1.68.0.jar",
+   "cve": "CVE-2026-54285",
+   "severity": "MEDIUM",
+   "cvss": 5.3
+  },
+  {
+   "file": "opentelemetry-extension-trace-propagators-1.68.0.jar",
+   "cve": "CVE-2026-54285",
+   "severity": "MEDIUM",
+   "cvss": 5.3
+  },
+  {
+   "file": "opentelemetry-sdk-1.68.0.jar",
+   "cve": "CVE-2026-54285",
+   "severity": "MEDIUM",
+   "cvss": 5.3
+  },
+  {
+   "file": "opentelemetry-sdk-common-1.68.0.jar",
+   "cve": "CVE-2026-54285",
+   "severity": "MEDIUM",
+   "cvss": 5.3
+  },
+  {
+   "file": "opentelemetry-sdk-logs-1.68.0.jar",
+   "cve": "CVE-2026-54285",
+   "severity": "MEDIUM",
+   "cvss": 5.3
+  },
+  {
+   "file": "opentelemetry-sdk-metrics-1.68.0.jar",
+   "cve": "CVE-2026-54285",
+   "severity": "MEDIUM",
+   "cvss": 5.3
+  },
+  {
+   "file": "opentelemetry-sdk-trace-1.68.0.jar",
+   "cve": "CVE-2026-54285",
+   "severity": "MEDIUM",
+   "cvss": 5.3
+  }
+ ]
+}
