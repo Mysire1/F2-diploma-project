@@ -53,6 +53,16 @@ def _secret_file(user):
     return os.path.join(tempfile.gettempdir(), "crowdinvest-totp-" + user)
 
 
+def _fresh_code(user, secret):
+    marker = _secret_file(user) + ".window"
+    last = int(open(marker).read()) if os.path.exists(marker) else -1
+    while int(time.time()) // 30 <= last:
+        time.sleep(1)
+    with open(marker, "w") as f:
+        f.write(str(int(time.time()) // 30))
+    return totp(secret)
+
+
 def login(user, password):
     jar = {}
     verifier = base64.urlsafe_b64encode(os.urandom(32)).rstrip(b"=").decode()
@@ -79,12 +89,12 @@ def login(user, password):
         if secret:
             with open(_secret_file(user), "w") as f:
                 f.write(secret.group(1))
-            _, location, body = fetch(action, {"totp": totp(secret.group(1)), "totpSecret": secret.group(1),
+            _, location, body = fetch(action, {"totp": _fresh_code(user, secret.group(1)), "totpSecret": secret.group(1),
                                                "userLabel": "scenario"}, jar)
         else:
             with open(_secret_file(user)) as f:
                 stored = f.read()
-            _, location, body = fetch(action, {"otp": totp(stored), "login": "Sign In"}, jar)
+            _, location, body = fetch(action, {"otp": _fresh_code(user, stored), "login": "Sign In"}, jar)
     code = urllib.parse.parse_qs(urllib.parse.urlparse(location).query)["code"][0]
     _, _, tokens = fetch(KC + "/token", {"grant_type": "authorization_code", "code": code, "redirect_uri": REDIRECT,
                                          "client_id": "web-ui", "code_verifier": verifier})
