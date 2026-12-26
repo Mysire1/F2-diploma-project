@@ -3,7 +3,7 @@
 > Кваліфікаційний проєкт бакалавра · Спеціальність F2 «Інженерія програмного забезпечення»
 
 | Поле | Значення |
-|---|---|
+| --- | --- |
 | Здобувач | Сможевських К. |
 | Науковий керівник | [ПІБ наукового керівника] |
 | Статус | Попередня пропозиція теми |
@@ -36,7 +36,7 @@
 Сервісний склад:
 
 | Сервіс | Відповідальність |
-|---|---|
+| --- | --- |
 | API Gateway | Єдина точка входу, маршрутизація, автентифікація, обмеження частоти запитів |
 | Campaign Service | Інвестиційні кампанії, форвардні контракти, етапи робіт |
 | Scoring Service | Рейтинг бізнесу, моделювання ризиків і дохідності |
@@ -49,7 +49,7 @@
 ## 4. Відмінності від існуючих рішень
 
 | Критерій | Типові краудінвестингові платформи | Запропонована система |
-|---|---|---|
+| --- | --- | --- |
 | Інструмент інвестування | Частка в капіталі компанії або позика | Форвардний контракт на майбутню продукцію або частку від продажів |
 | Вихід з інвестиції до завершення проєкту | Як правило, обмежений або неможливий | Вторинний ринок часток із безперервною книгою заявок |
 | Контроль використання коштів | Одноразова передача коштів | Ескроу з вивільненням траншів за підтвердженими етапами робіт |
@@ -77,7 +77,7 @@
 ## 6. Нефункціональні вимоги та критерії перевірки
 
 | Вимога | Спосіб перевірки |
-|---|---|
+| --- | --- |
 | Узгодженість коштів: сума всіх проводок у реєстрі дорівнює нулю | Інтеграційні тести, перевірка інваріантів після навантажувальних тестів |
 | Відсутність перепідписки кампаній за конкурентних запитів | Навантажувальні сценарії k6 |
 | Ідемпотентність: повторна доставка повідомлення не змінює стан системи | Інтеграційні тести з Testcontainers |
@@ -89,7 +89,7 @@
 ## 7. Технологічний стек
 
 | Категорія | Технології |
-|---|---|
+| --- | --- |
 | Мови програмування | Java 21, TypeScript |
 | Фреймворки | Spring Boot 3, Spring Cloud Gateway, Spring Security, Spring Data JPA, Spring for Apache Kafka, Resilience4j, React |
 | Архітектурні патерни | Мікросервісна архітектура, Event-Driven Architecture, Saga (оркестрація), Transactional Outbox, Idempotent Consumer, CQRS, Database per Service, Circuit Breaker |
@@ -122,7 +122,7 @@
 
 ---
 
-# English Version
+## English Version
 
 ## 1. Working Title
 
@@ -152,7 +152,7 @@ The main scope of work is the backend. The web interface is minimal and serves t
 Services:
 
 | Service | Responsibility |
-|---|---|
+| --- | --- |
 | API Gateway | Single entry point, routing, authentication, rate limiting |
 | Campaign Service | Investment campaigns, forward contracts, work stages |
 | Scoring Service | Business rating, risk and return modelling |
@@ -165,7 +165,7 @@ Services:
 ## 4. Differences from Existing Solutions
 
 | Criterion | Typical crowdinvesting platforms | Proposed system |
-|---|---|---|
+| --- | --- | --- |
 | Investment instrument | Equity stake or loan | Forward contract on future output or revenue share |
 | Exit before project completion | Usually limited or impossible | Secondary market with a continuous order book |
 | Control over the use of funds | Single transfer of funds | Escrow releasing tranches for verified work stages |
@@ -193,7 +193,7 @@ Ukraine has an instrument called agrarian receipts that allows agricultural prod
 ## 6. Non-Functional Requirements and Verification
 
 | Requirement | Verification method |
-|---|---|
+| --- | --- |
 | Fund consistency: the sum of all ledger entries equals zero | Integration tests, invariant checks after load tests |
 | No campaign oversubscription under concurrent requests | k6 load scenarios |
 | Idempotency: redelivery of a message does not change system state | Integration tests with Testcontainers |
@@ -205,7 +205,7 @@ Ukraine has an instrument called agrarian receipts that allows agricultural prod
 ## 7. Technology Stack
 
 | Category | Technologies |
-|---|---|
+| --- | --- |
 | Programming languages | Java 21, TypeScript |
 | Frameworks | Spring Boot 3, Spring Cloud Gateway, Spring Security, Spring Data JPA, Spring for Apache Kafka, Resilience4j, React |
 | Architectural patterns | Microservice architecture, Event-Driven Architecture, Saga (orchestration), Transactional Outbox, Idempotent Consumer, CQRS, Database per Service, Circuit Breaker |

@@ -1,0 +1,81 @@
+{
+  "requirement" : "SRS-NFR-REL-04 (RTO <= 60 s)",
+  "commands" : 20000,
+  "instruments" : 10,
+  "partitions" : 3,
+  "restartsPerScenario" : 5,
+  "measuredAt" : "2026-12-23T17:05:12.316639Z",
+  "scenarios" : [ {
+    "snapshotEveryCommands" : 1000,
+    "description" : "snapshot every 1000 commands per partition",
+    "journalRecords" : 20000,
+    "initialIngestAndProcessMs" : 60937,
+    "runs" : [ {
+      "restart" : 1,
+      "contextStartMs" : 274,
+      "recoveryMs" : 4110,
+      "restingOrdersAfterRecovery" : 3034,
+      "stateMatchesReference" : true
+    }, {
+      "restart" : 2,
+      "contextStartMs" : 220,
+      "recoveryMs" : 2259,
+      "restingOrdersAfterRecovery" : 3034,
+      "stateMatchesReference" : true
+    }, {
+      "restart" : 3,
+      "contextStartMs" : 203,
+      "recoveryMs" : 1422,
+      "restingOrdersAfterRecovery" : 3034,
+      "stateMatchesReference" : true
+    }, {
+      "restart" : 4,
+      "contextStartMs" : 187,
+      "recoveryMs" : 1530,
+      "restingOrdersAfterRecovery" : 3034,
+      "stateMatchesReference" : true
+    }, {
+      "restart" : 5,
+      "contextStartMs" : 193,
+      "recoveryMs" : 1693,
+      "restingOrdersAfterRecovery" : 3034,
+      "stateMatchesReference" : true
+    } ]
+  }, {
+    "snapshotEveryCommands" : 10000000,
+    "description" : "no snapshot taken: full journal replay",
+    "journalRecords" : 20000,
+    "initialIngestAndProcessMs" : 30551,
+    "runs" : [ {
+      "restart" : 1,
+      "contextStartMs" : 195,
+      "recoveryMs" : 18058,
+      "restingOrdersAfterRecovery" : 3034,
+      "stateMatchesReference" : true
+    }, {
+      "restart" : 2,
+      "contextStartMs" : 157,
+      "recoveryMs" : 17862,
+      "restingOrdersAfterRecovery" : 3034,
+      "stateMatchesReference" : true
+    }, {
+      "restart" : 3,
+      "contextStartMs" : 159,
+      "recoveryMs" : 18220,
+      "restingOrdersAfterRecovery" : 3034,
+      "stateMatchesReference" : true
+    }, {
+      "restart" : 4,
+      "contextStartMs" : 172,
+      "recoveryMs" : 19211,
+      "restingOrdersAfterRecovery" : 3034,
+      "stateMatchesReference" : true
+    }, {
+      "restart" : 5,
+      "contextStartMs" : 189,
+      "recoveryMs" : 22307,
+      "restingOrdersAfterRecovery" : 3034,
+      "stateMatchesReference" : true
+    } ]
+  } ]
+}

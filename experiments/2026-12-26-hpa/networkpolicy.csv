@@ -1,0 +1,9 @@
+from,to,expected,http_code
+distribution-service,ledger-service:8081/actuator/health/liveness,allowed,200
+matching-engine,ledger-service:8081/actuator/health/liveness,allowed,200
+api-gateway,ledger-service:8081/actuator/health/liveness,allowed,200
+portfolio-service,scoring-service:8083/actuator/health/liveness,allowed,200
+notification-service,ledger-service:8081/actuator/health/liveness,denied,000
+portfolio-service,ledger-service:8081/actuator/health/liveness,denied,000
+notification-service,scoring-service:8083/actuator/health/liveness,denied,000
+scoring-service,ledger-service:8081/actuator/health/liveness,denied,000

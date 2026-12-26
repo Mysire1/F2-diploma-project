@@ -1,0 +1,119 @@
+{
+ "image": "sonarqube:26.12.0.136340-community",
+ "measures": {
+  "coverage": "89.3",
+  "reliability_rating": "1.0",
+  "code_smells": "0",
+  "duplicated_lines_density": "7.6",
+  "security_rating": "4.0",
+  "security_hotspots": "0",
+  "sqale_index": "0",
+  "sqale_rating": "1.0",
+  "alert_status": "OK",
+  "bugs": "0",
+  "tests": "452",
+  "cognitive_complexity": "852",
+  "ncloc": "11729",
+  "vulnerabilities": "8",
+  "line_coverage": "92.4"
+ },
+ "qualityGate": {
+  "status": "OK",
+  "conditions": [
+   {
+    "status": "OK",
+    "metricKey": "new_coverage",
+    "comparator": "LT",
+    "errorThreshold": "80",
+    "actualValue": "100.0"
+   },
+   {
+    "status": "OK",
+    "metricKey": "new_duplicated_lines_density",
+    "comparator": "GT",
+    "errorThreshold": "3",
+    "actualValue": "0.0"
+   },
+   {
+    "status": "OK",
+    "metricKey": "new_violations",
+    "comparator": "GT",
+    "errorThreshold": "0",
+    "actualValue": "0"
+   }
+  ],
+  "ignoredConditions": false,
+  "period": {
+   "mode": "PREVIOUS_VERSION",
+   "date": "2026-12-26T15:40:49+0000"
+  },
+  "caycStatus": "compliant"
+ },
+ "issues": [
+  {
+   "rule": "java:S2077",
+   "severity": "MAJOR",
+   "type": "VULNERABILITY",
+   "component": "crowdinvest:src/observability/src/main/java/chnu/edu/observability/OutboxBacklogMetrics.java",
+   "line": 22,
+   "message": "Make sure using a dynamically formatted SQL query is safe here."
+  },
+  {
+   "rule": "java:S4502",
+   "severity": "CRITICAL",
+   "type": "VULNERABILITY",
+   "component": "crowdinvest:src/distribution-service/src/main/java/chnu/edu/distribution/config/SecurityConfiguration.java",
+   "line": 37,
+   "message": "Make sure disabling Spring Security's CSRF protection is safe here."
+  },
+  {
+   "rule": "java:S4502",
+   "severity": "CRITICAL",
+   "type": "VULNERABILITY",
+   "component": "crowdinvest:src/portfolio-service/src/main/java/chnu/edu/portfolio/config/SecurityConfiguration.java",
+   "line": 37,
+   "message": "Make sure disabling Spring Security's CSRF protection is safe here."
+  },
+  {
+   "rule": "java:S4502",
+   "severity": "CRITICAL",
+   "type": "VULNERABILITY",
+   "component": "crowdinvest:src/scoring-service/src/main/java/chnu/edu/scoring/config/SecurityConfiguration.java",
+   "line": 37,
+   "message": "Make sure disabling Spring Security's CSRF protection is safe here."
+  },
+  {
+   "rule": "java:S4502",
+   "severity": "CRITICAL",
+   "type": "VULNERABILITY",
+   "component": "crowdinvest:src/campaign-service/src/main/java/chnu/edu/campaign/config/SecurityConfiguration.java",
+   "line": 37,
+   "message": "Make sure disabling Spring Security's CSRF protection is safe here."
+  },
+  {
+   "rule": "java:S4502",
+   "severity": "CRITICAL",
+   "type": "VULNERABILITY",
+   "component": "crowdinvest:src/ledger-service/src/main/java/chnu/edu/ledger/config/SecurityConfiguration.java",
+   "line": 38,
+   "message": "Make sure disabling Spring Security's CSRF protection is safe here."
+  },
+  {
+   "rule": "java:S4502",
+   "severity": "CRITICAL",
+   "type": "VULNERABILITY",
+   "component": "crowdinvest:src/matching-engine/src/main/java/chnu/edu/matching/service/config/SecurityConfiguration.java",
+   "line": 37,
+   "message": "Make sure disabling Spring Security's CSRF protection is safe here."
+  },
+  {
+   "rule": "java:S4790",
+   "severity": "CRITICAL",
+   "type": "VULNERABILITY",
+   "component": "crowdinvest:src/common/src/main/java/chnu/edu/common/id/UuidV5.java",
+   "line": 35,
+   "message": "Make sure this weak hash algorithm is not used in a sensitive context here."
+  }
+ ],
+ "hotspots": []
+}
