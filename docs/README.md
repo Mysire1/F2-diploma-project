@@ -30,6 +30,8 @@
 | [adr/0003-reservation-release-from-event-stream.md](adr/0003-reservation-release-from-event-stream.md) | ADR-003: звільнення залишку резерву Ledger за подіями рушія в порядку журналу (Proposed) |
 | [adr/0004-spring-boot-4-migration.md](adr/0004-spring-boot-4-migration.md) | ADR-004: перехід на Spring Boot 4.2, Spring Cloud 2026.0 і Kafka 4 (Proposed) |
 | [publication/theses.md](publication/theses.md) | Тези доповіді (чернетка до вибору конференції) |
+| [defense/demo-script.md](defense/demo-script.md) | Сценарій демонстрації на 5–7 хв |
+| [defense/qa.md](defense/qa.md) | Імовірні запитання комісії |
 | [ROADMAP.md](ROADMAP.md) | План реалізації етапів 4–9: віхи M4.1–M9.3 з критеріями готовності |
 | [WRITING_GUIDE.md](WRITING_GUIDE.md) | Правила тексту пояснювальної записки |
 
