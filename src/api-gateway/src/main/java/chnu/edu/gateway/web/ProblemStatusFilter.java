@@ -21,10 +21,10 @@ public class ProblemStatusFilter implements WebFilter, Ordered {
             HttpStatus.CONTENT_TOO_LARGE, new String[] {"payload-too-large", "Тіло запиту перевищує 16 КіБ"},
             HttpStatus.TOO_MANY_REQUESTS, new String[] {"too-many-requests", "Перевищено ліміт частоти запитів"});
 
-    private final ProblemWriter problems;
+    private final ProblemWriter writer;
 
-    public ProblemStatusFilter(ProblemWriter problems) {
-        this.problems = problems;
+    public ProblemStatusFilter(ProblemWriter writer) {
+        this.writer = writer;
     }
 
     @Override
@@ -48,7 +48,7 @@ public class ProblemStatusFilter implements WebFilter, Ordered {
                 if (status == HttpStatus.TOO_MANY_REQUESTS) {
                     getHeaders().set("Retry-After", RETRY_AFTER_SECONDS);
                 }
-                return problems.write(exchange, getDelegate(), status, problem[0], problem[1]);
+                return writer.write(exchange, getDelegate(), status, problem[0], problem[1]);
             }
         };
         return chain.filter(exchange.mutate().response(decorated).build());

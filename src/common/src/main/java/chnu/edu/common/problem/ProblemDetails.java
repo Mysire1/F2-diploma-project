@@ -17,7 +17,7 @@ public record ProblemDetails(
     public static final String TYPE_BASE = "https://api.crowdinvest.local/problems/";
 
     private static final Pattern TRACE_ID = Pattern.compile("^[0-9a-f]{32}$");
-    private static final Pattern SLUG = Pattern.compile("^[a-z0-9]+(-[a-z0-9]+)*$");
+    private static final Pattern SLUG = Pattern.compile("^[a-z0-9]++(?:-[a-z0-9]++)*+$");
 
     public ProblemDetails {
         Objects.requireNonNull(type, "type");

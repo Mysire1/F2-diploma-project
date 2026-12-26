@@ -1,5 +1,7 @@
 package chnu.edu.matching.service;
 
+import static org.assertj.core.api.Assertions.assertThat;
+
 import chnu.edu.matching.MatchingEngine;
 import chnu.edu.matching.command.EngineCommand;
 import chnu.edu.matching.service.application.CommandProcessor;
@@ -54,6 +56,11 @@ class RecoveryExperiment {
         Files.writeString(dir.resolve("results.json"),
                 JournalHarness.JSON.writerWithDefaultPrettyPrinter().writeValueAsString(result));
         Files.writeString(dir.resolve("environment.md"), environment());
+
+        assertThat(scenarios)
+                .flatExtracting(scenario -> (List<?>) scenario.get("runs"))
+                .hasSize(scenarios.size() * RESTARTS)
+                .allSatisfy(run -> assertThat(((Map<?, ?>) run).get("stateMatchesReference")).isEqualTo(true));
     }
 
     private Map<String, Object> scenario(int snapshotEvery, List<UUID> instruments) {
