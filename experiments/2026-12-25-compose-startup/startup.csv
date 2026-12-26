@@ -1,0 +1,10 @@
+step,run,seconds,exit_code
+build_no_cache,1,7,0
+up_clean_volumes,1,35,0
+up_clean_volumes,2,34,0
+up_clean_volumes,3,33,0
+boot_jars_rerun_tasks,1,5,0
+web_ui_npm_ci_and_build,1,2,0
+make_up_images_built,1,5,0
+make_up_system_ready,1,38,0
+make_up_total,1,48,0

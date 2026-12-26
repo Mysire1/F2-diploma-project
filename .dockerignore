@@ -1,0 +1,9 @@
+*
+!src/*/build/libs/*.jar
+!deploy/psp-stub/build/libs/*.jar
+src/*/build/libs/*-jmh.jar
+src/system-tests/build/libs/*.jar
+src/common/build/libs/*.jar
+src/matching-core/build/libs/*.jar
+!src/web-ui/dist/**
+!deploy/docker/**

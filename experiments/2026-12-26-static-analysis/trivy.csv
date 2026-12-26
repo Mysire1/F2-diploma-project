@@ -1,0 +1,11 @@
+image,critical,high,medium,low,high_app_packages
+api-gateway,0,11,217,12,stdlib usr/bin/pebble
+campaign-service,0,11,217,12,stdlib usr/bin/pebble
+distribution-service,0,11,217,12,stdlib usr/bin/pebble
+ledger-service,0,11,217,12,stdlib usr/bin/pebble
+matching-engine,0,11,217,12,stdlib usr/bin/pebble
+notification-service,0,11,217,12,stdlib usr/bin/pebble
+portfolio-service,0,11,217,12,stdlib usr/bin/pebble
+psp-stub,0,11,217,12,stdlib usr/bin/pebble
+scoring-service,0,11,217,12,stdlib usr/bin/pebble
+web-ui,0,0,0,0,

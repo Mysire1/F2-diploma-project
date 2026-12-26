@@ -1,0 +1,247 @@
+To honour the JVM settings for this build a single-use Daemon process will be forked. For more on this, please refer to https://docs.gradle.org/9.7.1/userguide/gradle_daemon.html#sec:disabling_the_daemon in the Gradle documentation.
+Daemon will be stopped at the end of the build 
+> Task :common:compileJava
+> Task :common:processResources NO-SOURCE
+> Task :common:classes
+> Task :common:jar
+> Task :matching-core:compileJava
+> Task :matching-core:processResources NO-SOURCE
+> Task :matching-core:classes
+> Task :matching-core:compileTestJava
+> Task :matching-core:processTestResources NO-SOURCE
+> Task :matching-core:testClasses
+> Task :matching-core:compileJmhJava
+> Task :matching-core:processJmhResources NO-SOURCE
+> Task :matching-core:jmhClasses
+> Task :matching-core:jmhRunBytecodeGenerator
+> Task :matching-core:jmhCompileGeneratedClasses
+> Task :matching-core:jmhJar
+
+> Task :matching-core:jmh
+# JMH version: 1.37
+# VM version: JDK 21.0.9, OpenJDK 64-Bit Server VM, 21.0.9
+# VM invoker: /opt/homebrew/Cellar/openjdk@21/21.0.9/libexec/openjdk.jdk/Contents/Home/bin/java
+# VM options: -Xms2g -Xmx2g
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 3 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Throughput, ops/time
+# Benchmark: chnu.edu.matching.MatchingEngineBenchmark.placeOrder
+# Parameters: (limitShare = 0.8)
+
+# Run progress: 0.00% complete, ETA 00:01:04
+# Fork: 1 of 2
+# Warmup Iteration   1: 3.201 ops/us
+# Warmup Iteration   2: 4.576 ops/us
+# Warmup Iteration   3: 4.706 ops/us
+Iteration   1: 3.395 ops/us
+Iteration   2: 4.625 ops/us
+Iteration   3: 4.228 ops/us
+Iteration   4: 4.802 ops/us
+Iteration   5: 4.657 ops/us
+
+# Run progress: 25.00% complete, ETA 00:00:49
+# Fork: 2 of 2
+# Warmup Iteration   1: 4.281 ops/us
+# Warmup Iteration   2: 4.394 ops/us
+# Warmup Iteration   3: 3.872 ops/us
+Iteration   1: 4.469 ops/us
+Iteration   2: 4.380 ops/us
+Iteration   3: 4.434 ops/us
+Iteration   4: 4.186 ops/us
+Iteration   5: 4.730 ops/us
+
+
+Result "chnu.edu.matching.MatchingEngineBenchmark.placeOrder":
+  4.391 ±(99.9%) 0.613 ops/us [Average]
+  (min, avg, max) = (3.395, 4.391, 4.802), stdev = 0.405
+  CI (99.9%): [3.778, 5.003] (assumes normal distribution)
+
+
+# JMH version: 1.37
+# VM version: JDK 21.0.9, OpenJDK 64-Bit Server VM, 21.0.9
+# VM invoker: /opt/homebrew/Cellar/openjdk@21/21.0.9/libexec/openjdk.jdk/Contents/Home/bin/java
+# VM options: -Xms2g -Xmx2g
+# Blackhole mode: compiler (auto-detected, use -Djmh.blackhole.autoDetect=false to disable)
+# Warmup: 3 iterations, 2 s each
+# Measurement: 5 iterations, 2 s each
+# Timeout: 10 min per iteration
+# Threads: 1 thread, will synchronize iterations
+# Benchmark mode: Sampling time
+# Benchmark: chnu.edu.matching.MatchingEngineBenchmark.placeOrder
+# Parameters: (limitShare = 0.8)
+
+# Run progress: 50.00% complete, ETA 00:00:32
+# Fork: 1 of 2
+# Warmup Iteration   1: 0.638 ±(99.9%) 0.462 us/op
+# Warmup Iteration   2: 0.325 ±(99.9%) 0.248 us/op
+# Warmup Iteration   3: 1.035 ±(99.9%) 0.474 us/op
+Iteration   1: 0.580 ±(99.9%) 1.268 us/op
+                 p0.00:   ≈ 0 us/op
+                 p0.50:   0.125 us/op
+                 p0.90:   0.292 us/op
+                 p0.95:   0.375 us/op
+                 p0.99:   0.583 us/op
+                 p0.999:  3.624 us/op
+                 p0.9999: 10.844 us/op
+                 p1.00:   28409.856 us/op
+
+Iteration   2: 0.195 ±(99.9%) 0.033 us/op
+                 p0.00:   ≈ 0 us/op
+                 p0.50:   0.125 us/op
+                 p0.90:   0.292 us/op
+                 p0.95:   0.375 us/op
+                 p0.99:   0.583 us/op
+                 p0.999:  3.416 us/op
+                 p0.9999: 11.697 us/op
+                 p1.00:   566.272 us/op
+
+Iteration   3: 0.339 ±(99.9%) 0.520 us/op
+                 p0.00:   ≈ 0 us/op
+                 p0.50:   0.125 us/op
+                 p0.90:   0.292 us/op
+                 p0.95:   0.375 us/op
+                 p0.99:   0.583 us/op
+                 p0.999:  3.624 us/op
+                 p0.9999: 9.579 us/op
+                 p1.00:   11894.784 us/op
+
+Iteration   4: 0.201 ±(99.9%) 0.042 us/op
+                 p0.00:   ≈ 0 us/op
+                 p0.50:   0.125 us/op
+                 p0.90:   0.292 us/op
+                 p0.95:   0.375 us/op
+                 p0.99:   0.583 us/op
+                 p0.999:  3.372 us/op
+                 p0.9999: 9.332 us/op
+                 p1.00:   614.400 us/op
+
+Iteration   5: 0.256 ±(99.9%) 0.151 us/op
+                 p0.00:   ≈ 0 us/op
+                 p0.50:   0.125 us/op
+                 p0.90:   0.292 us/op
+                 p0.95:   0.375 us/op
+                 p0.99:   0.583 us/op
+                 p0.999:  3.288 us/op
+                 p0.9999: 12.805 us/op
+                 p1.00:   2699.264 us/op
+
+
+# Run progress: 75.00% complete, ETA 00:00:16
+# Fork: 2 of 2
+# Warmup Iteration   1: 0.815 ±(99.9%) 1.058 us/op
+# Warmup Iteration   2: 0.294 ±(99.9%) 0.195 us/op
+# Warmup Iteration   3: 0.200 ±(99.9%) 0.038 us/op
+Iteration   1: 0.200 ±(99.9%) 0.036 us/op
+                 p0.00:   ≈ 0 us/op
+                 p0.50:   0.125 us/op
+                 p0.90:   0.292 us/op
+                 p0.95:   0.375 us/op
+                 p0.99:   0.709 us/op
+                 p0.999:  3.664 us/op
+                 p0.9999: 19.812 us/op
+                 p1.00:   615.424 us/op
+
+Iteration   2: 0.760 ±(99.9%) 1.814 us/op
+                 p0.00:   ≈ 0 us/op
+                 p0.50:   0.125 us/op
+                 p0.90:   0.292 us/op
+                 p0.95:   0.375 us/op
+                 p0.99:   0.584 us/op
+                 p0.999:  3.580 us/op
+                 p0.9999: 13.140 us/op
+                 p1.00:   40173.568 us/op
+
+Iteration   3: 0.190 ±(99.9%) 0.028 us/op
+                 p0.00:   ≈ 0 us/op
+                 p0.50:   0.125 us/op
+                 p0.90:   0.292 us/op
+                 p0.95:   0.375 us/op
+                 p0.99:   0.542 us/op
+                 p0.999:  3.003 us/op
+                 p0.9999: 7.064 us/op
+                 p1.00:   461.824 us/op
+
+Iteration   4: 0.937 ±(99.9%) 1.835 us/op
+                 p0.00:   ≈ 0 us/op
+                 p0.50:   0.125 us/op
+                 p0.90:   0.292 us/op
+                 p0.95:   0.375 us/op
+                 p0.99:   0.583 us/op
+                 p0.999:  3.584 us/op
+                 p0.9999: 60.323 us/op
+                 p1.00:   38731.776 us/op
+
+Iteration   5: 0.347 ±(99.9%) 0.312 us/op
+                 p0.00:   ≈ 0 us/op
+                 p0.50:   0.125 us/op
+                 p0.90:   0.333 us/op
+                 p0.95:   0.375 us/op
+                 p0.99:   0.625 us/op
+                 p0.999:  3.372 us/op
+                 p0.9999: 213.181 us/op
+                 p1.00:   5734.400 us/op
+
+
+
+Result "chnu.edu.matching.MatchingEngineBenchmark.placeOrder":
+  N = 730071
+  mean =      0.400 ±(99.9%) 0.295 us/op
+
+  Histogram, us/op:
+    [    0.000,  5000.000) = 730065 
+    [ 5000.000, 10000.000) = 1 
+    [10000.000, 15000.000) = 2 
+    [15000.000, 20000.000) = 0 
+    [20000.000, 25000.000) = 0 
+    [25000.000, 30000.000) = 1 
+    [30000.000, 35000.000) = 0 
+    [35000.000, 40000.000) = 1 
+    [40000.000, 45000.000) = 1 
+
+  Percentiles, us/op:
+      p(0.0000) =        ≈ 0 us/op
+     p(50.0000) =      0.125 us/op
+     p(90.0000) =      0.292 us/op
+     p(95.0000) =      0.375 us/op
+     p(99.0000) =      0.584 us/op
+     p(99.9000) =      3.456 us/op
+     p(99.9900) =      9.951 us/op
+     p(99.9990) =   3418.191 us/op
+     p(99.9999) =  40173.568 us/op
+    p(100.0000) =  40173.568 us/op
+
+
+# Run complete. Total time: 00:01:05
+
+REMEMBER: The numbers below are just data. To gain reusable insights, you need to follow up on
+why the numbers are the way they are. Use profilers (see -prof, -lprof), design factorial
+experiments, perform baseline and negative tests that provide experimental control, make sure
+the benchmarking environment is safe on JVM/OS/HW level, ask for reviews from the domain experts.
+Do not assume the numbers tell you what you want them to tell.
+
+NOTE: Current JVM experimentally supports Compiler Blackholes, and they are in use. Please exercise
+extra caution when trusting the results, look into the generated code to check the benchmark still
+works, and factor in a small probability of new VM bugs. Additionally, while comparisons between
+different JVMs are already problematic, the performance difference caused by different Blackhole
+modes can be very significant. Please make sure you use the consistent Blackhole mode for comparisons.
+
+Benchmark                                   (limitShare)    Mode     Cnt      Score   Error   Units
+MatchingEngineBenchmark.placeOrder                   0.8   thrpt      10      4.391 ± 0.613  ops/us
+MatchingEngineBenchmark.placeOrder                   0.8  sample  730071      0.400 ± 0.295   us/op
+MatchingEngineBenchmark.placeOrder:p0.00             0.8  sample                ≈ 0           us/op
+MatchingEngineBenchmark.placeOrder:p0.50             0.8  sample              0.125           us/op
+MatchingEngineBenchmark.placeOrder:p0.90             0.8  sample              0.292           us/op
+MatchingEngineBenchmark.placeOrder:p0.95             0.8  sample              0.375           us/op
+MatchingEngineBenchmark.placeOrder:p0.99             0.8  sample              0.584           us/op
+MatchingEngineBenchmark.placeOrder:p0.999            0.8  sample              3.456           us/op
+MatchingEngineBenchmark.placeOrder:p0.9999           0.8  sample              9.951           us/op
+MatchingEngineBenchmark.placeOrder:p1.00             0.8  sample          40173.568           us/op
+
+Benchmark result is saved to /Users/kostiantynsmozhevskykh/IdeaProjects/F2-diploma-project/src/matching-core/build/results/jmh/results.json
+
+BUILD SUCCESSFUL in 1m 11s
+9 actionable tasks: 9 executed
+Consider enabling configuration cache to speed up this build: https://docs.gradle.org/9.7.1/userguide/configuration_cache_enabling.html

@@ -1,0 +1,97 @@
+rule_files:
+  - alerts.yml
+
+evaluation_interval: 1m
+
+tests:
+  - interval: 1m
+    input_series:
+      - series: 'http_server_requests_seconds_bucket{job="campaign-service", uri="/api/v1/campaigns/{campaignId}/investments", method="POST", le="0.1"}'
+        values: '0+10x15'
+      - series: 'http_server_requests_seconds_bucket{job="campaign-service", uri="/api/v1/campaigns/{campaignId}/investments", method="POST", le="0.5"}'
+        values: '0+100x15'
+      - series: 'http_server_requests_seconds_bucket{job="campaign-service", uri="/api/v1/campaigns/{campaignId}/investments", method="POST", le="+Inf"}'
+        values: '0+100x15'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: InvestmentLatencyP95High
+        exp_alerts: []
+      - eval_time: 12m
+        alertname: InvestmentLatencyP95High
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              requirement: SRS-NFR-PERF-01
+            exp_annotations:
+              summary: "p95 of POST /investments is above 200 ms for 5 minutes"
+
+  - interval: 1m
+    input_series:
+      - series: 'http_server_requests_seconds_bucket{job="campaign-service", uri="/api/v1/campaigns/{campaignId}/investments", method="POST", le="0.1"}'
+        values: '0+100x15'
+      - series: 'http_server_requests_seconds_bucket{job="campaign-service", uri="/api/v1/campaigns/{campaignId}/investments", method="POST", le="+Inf"}'
+        values: '0+100x15'
+    alert_rule_test:
+      - eval_time: 12m
+        alertname: InvestmentLatencyP95High
+        exp_alerts: []
+
+  - interval: 1m
+    input_series:
+      - series: 'kafka_consumer_fetch_manager_records_lag_max{job="ledger-service", client_id="ledger-1"}'
+        values: '10 500 1500 1600 1700'
+      - series: 'kafka_consumer_fetch_manager_records_lag_max{job="campaign-service", client_id="campaign-1"}'
+        values: '0 0 0 0 0'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: KafkaConsumerLagHigh
+        exp_alerts: []
+      - eval_time: 4m
+        alertname: KafkaConsumerLagHigh
+        exp_alerts:
+          - exp_labels:
+              severity: warning
+              requirement: SRS-NFR-OBS-02
+              job: ledger-service
+              client_id: ledger-1
+            exp_annotations:
+              summary: "ledger-service consumer ledger-1 lags 1700 messages"
+
+  - interval: 15s
+    input_series:
+      - series: 'gateway_security_denials_total{job="api-gateway", sub="attacker"}'
+        values: '0+6x8'
+      - series: 'gateway_security_denials_total{job="api-gateway", sub="regular"}'
+        values: '0+1x8'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: ResourceEnumerationSuspected
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+              sub: attacker
+            exp_annotations:
+              summary: "More than 20 responses 403/404 on identifier endpoints for one user within 1 minute"
+
+  - interval: 1m
+    input_series:
+      - series: 'http_server_requests_seconds_count{job="ledger-service", uri="/api/v1/webhooks/payments", status="401"}'
+        values: '0 2 4 6 8'
+    alert_rule_test:
+      - eval_time: 4m
+        alertname: InvalidWebhookSignatures
+        exp_alerts:
+          - exp_labels:
+              severity: critical
+            exp_annotations:
+              summary: "More than 5 payment webhooks with an invalid signature within 5 minutes"
+
+  - interval: 1m
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: Watchdog
+        exp_alerts:
+          - exp_labels:
+              severity: none
+            exp_annotations:
+              summary: "Always firing; proves that the alerting pipeline delivers notifications"
