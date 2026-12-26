@@ -60,6 +60,7 @@ tasks.named('check') {
 }
 
 jmh {
+    zip64 = true
     jmhVersion = libs.versions.jmh.core.get()
     fork = 2
     warmupIterations = 3
